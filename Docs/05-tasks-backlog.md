@@ -17,27 +17,27 @@ Status legend:
 
 ## Phase 1: Bootstrap, Auth, And Contracts Integration
 
-- [ ] Define a runtime configuration strategy for API base URL and OIDC settings
-- [ ] Implement a native OIDC sign-in flow suitable for iPhone, iPad, and macOS
-- [ ] Add secure token persistence using Keychain-backed storage
-- [ ] Implement centralized token refresh handling
-- [ ] Register shared auth, API, and repository services through FactoryKit
-- [ ] Add a shared authenticated API client with bearer-token injection
-- [ ] Integrate the generated Swift contracts from `budget-buddy-contracts`
-- [ ] Decode RFC 9457 problem details into shared native error types
-- [ ] Implement consistent sign-out and expired-session handling
+- [x] Define a runtime configuration strategy for API base URL and OIDC settings
+- [x] Implement a native OIDC sign-in flow suitable for iPhone, iPad, and macOS
+- [x] Add secure token persistence using Keychain-backed storage
+- [x] Implement centralized token refresh handling
+- [x] Register shared auth, API, and repository services through FactoryKit
+- [x] Add a shared authenticated API client with bearer-token injection
+- [x] Integrate the generated Swift contracts from `budget-buddy-contracts`
+- [x] Decode RFC 9457 problem details into shared native error types
+- [x] Implement consistent sign-out and expired-session handling
 - [ ] Verify authenticated calls to categories and transactions succeed through the shared client
 
 ## Phase 2: Transactions
 
-- [ ] Implement the paginated transactions list screen
-- [ ] Implement filter state for category, date range, type, and sort order
-- [ ] Implement transaction loading, empty, and error states
-- [ ] Implement the add transaction flow
-- [ ] Implement the edit transaction flow with detail fetch before editing
-- [ ] Implement the delete transaction flow
-- [ ] Add list invalidation and refresh behavior after transaction mutations
-- [ ] Add optimistic delete behavior where it remains safe and understandable
+- [x] Implement the paginated transactions list screen
+- [x] Implement filter state for category, date range, type, and sort order
+- [x] Implement transaction loading, empty, and error states
+- [x] Implement the add transaction flow
+- [x] Implement the edit transaction flow with detail fetch before editing
+- [x] Implement the delete transaction flow
+- [x] Add list invalidation and refresh behavior after transaction mutations
+- [x] Add optimistic delete behavior where it remains safe and understandable
 - [ ] Implement dashboard drill-down navigation into filtered transaction views
 - [ ] Verify transaction amount handling uses minor units consistently in display and editing
 

@@ -1,0 +1,313 @@
+import BudgetBuddyContracts
+import FactoryKit
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+final class TransactionsFeatureModel {
+    enum ViewState: Equatable {
+        case idle
+        case loading
+        case loaded
+        case empty
+        case error(String)
+    }
+
+    enum EditorMode: Equatable, Identifiable {
+        case create
+        case edit(UUID)
+
+        var id: String {
+            switch self {
+            case .create:
+                "create"
+            case .edit(let id):
+                "edit-\(id.uuidString)"
+            }
+        }
+    }
+
+    enum Sheet: Identifiable {
+        case filters
+        case editor(EditorMode)
+
+        var id: String {
+            switch self {
+            case .filters:
+                "filters"
+            case .editor(let mode):
+                "editor-\(mode.id)"
+            }
+        }
+    }
+
+    struct Filters: Equatable, Sendable {
+        var categoryId: UUID?
+        var start: Date?
+        var end: Date?
+        var type: TransactionType?
+        var sort: TransactionsAPI.Sort_listTransactions = .desc
+
+        static let `default` = Filters()
+
+        var isDefault: Bool { self == .default }
+    }
+
+    private let transactionsRepository: TransactionsRepository
+    private let categoriesRepository: CategoriesRepository
+
+    private(set) var transactions: [BudgetBuddyContracts.Transaction] = []
+    private(set) var categories: [BudgetBuddyContracts.Category] = []
+    private(set) var viewState: ViewState = .idle
+    private(set) var isRefreshing = false
+    private(set) var isLoadingMore = false
+    private(set) var isSaving = false
+    private(set) var editorErrorMessage: String?
+    private(set) var categoriesErrorMessage: String?
+    private(set) var pageMeta: PaginationMeta?
+    private(set) var activeFilters: Filters = .default
+    var draftFilters: Filters = .default
+    private(set) var presentedSheet: Sheet?
+    private(set) var deleteConfirmationID: UUID?
+    var editorDraft = TransactionDraft()
+    private(set) var editorMode: EditorMode = .create
+    private(set) var didVerifyAuthenticatedListCall = false
+
+    init(
+        transactionsRepository: TransactionsRepository? = nil,
+        categoriesRepository: CategoriesRepository? = nil
+    ) {
+        self.transactionsRepository = transactionsRepository ?? Container.shared.transactionsRepository()
+        self.categoriesRepository = categoriesRepository ?? Container.shared.categoriesRepository()
+    }
+
+    var canLoadMore: Bool {
+        guard let pageMeta else { return false }
+        return Int64(transactions.count) < pageMeta.total
+    }
+
+    var activeFilterSummary: String? {
+        var parts: [String] = []
+        if let categoryId, let category = categories.first(where: { $0.id == categoryId }) {
+            parts.append(category.name)
+        }
+        if startDate != nil || endDate != nil {
+            parts.append("Date range")
+        }
+        if let type = activeFilters.type {
+            parts.append(type.rawValue.capitalized)
+        }
+        if activeFilters.sort == .asc {
+            parts.append("Oldest first")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private var categoryId: UUID? { activeFilters.categoryId }
+    private var startDate: Date? { activeFilters.start }
+    private var endDate: Date? { activeFilters.end }
+
+    func loadIfNeeded() async {
+        guard viewState == .idle else { return }
+        await loadCategoriesIfNeeded()
+        await reload()
+    }
+
+    func reload() async {
+        viewState = .loading
+        do {
+            let page = try await transactionsRepository.list(query: currentQuery(page: 0))
+            applyReload(page)
+            didVerifyAuthenticatedListCall = true
+        } catch {
+            transactions.removeAll()
+            pageMeta = nil
+            viewState = .error(error.localizedDescription)
+        }
+    }
+
+    func refresh() async {
+        isRefreshing = true
+        defer { isRefreshing = false }
+        await reload()
+    }
+
+    func loadMoreIfNeeded(currentItem item: BudgetBuddyContracts.Transaction) async {
+        guard canLoadMore, !isLoadingMore, let pageMeta else { return }
+        guard item.id == transactions.last?.id else { return }
+
+        isLoadingMore = true
+        defer { isLoadingMore = false }
+
+        do {
+            let nextPage = pageMeta.page + 1
+            let page = try await transactionsRepository.list(query: currentQuery(page: nextPage))
+            transactions.append(contentsOf: page.items)
+            self.pageMeta = page.meta
+        } catch {
+            if case .loaded = viewState {
+                viewState = .error(error.localizedDescription)
+            }
+        }
+    }
+
+    func presentFilters() {
+        draftFilters = activeFilters
+        presentedSheet = .filters
+    }
+
+    func applyFilters() async {
+        activeFilters = draftFilters
+        presentedSheet = nil
+        await reload()
+    }
+
+    func resetDraftFilters() {
+        draftFilters = .default
+    }
+
+    func presentCreate() async {
+        await loadCategoriesIfNeeded()
+        editorMode = .create
+        editorDraft = TransactionDraft(
+            categoryId: categories.first?.id,
+            amountMinorUnits: nil,
+            type: .expense,
+            currency: defaultCurrencyCode,
+            date: .now,
+            description: ""
+        )
+        editorErrorMessage = nil
+        presentedSheet = .editor(.create)
+    }
+
+    func presentEdit(transactionID: UUID) async {
+        await loadCategoriesIfNeeded()
+        editorMode = .edit(transactionID)
+        editorErrorMessage = nil
+        isSaving = true
+
+        do {
+            let transaction = try await transactionsRepository.get(transactionID: transactionID)
+            editorDraft = TransactionDraft(transaction: transaction)
+            presentedSheet = .editor(.edit(transactionID))
+        } catch {
+            viewState = .error(error.localizedDescription)
+        }
+
+        isSaving = false
+    }
+
+    func dismissSheet() {
+        presentedSheet = nil
+        editorErrorMessage = nil
+    }
+
+    func requestDelete(transactionID: UUID) {
+        deleteConfirmationID = transactionID
+    }
+
+    func cancelDelete() {
+        deleteConfirmationID = nil
+    }
+
+    func confirmDelete() async {
+        guard let transactionID = deleteConfirmationID else { return }
+        deleteConfirmationID = nil
+
+        let snapshot = transactions
+        transactions.removeAll { $0.id == transactionID }
+        if transactions.isEmpty {
+            viewState = .loading
+        }
+
+        do {
+            try await transactionsRepository.delete(transactionID: transactionID)
+            await reloadAfterMutation()
+        } catch {
+            transactions = snapshot
+            viewState = snapshot.isEmpty ? .empty : .loaded
+            editorErrorMessage = error.localizedDescription
+        }
+    }
+
+    func saveEditor() async {
+        isSaving = true
+        editorErrorMessage = nil
+        defer { isSaving = false }
+
+        do {
+            switch editorMode {
+            case .create:
+                _ = try await transactionsRepository.create(draft: editorDraft)
+            case .edit(let transactionID):
+                _ = try await transactionsRepository.update(transactionID: transactionID, draft: editorDraft)
+            }
+            presentedSheet = nil
+            await reloadAfterMutation()
+        } catch {
+            editorErrorMessage = error.localizedDescription
+        }
+    }
+
+    func showTransactions(with filters: Filters) async {
+        await loadCategoriesIfNeeded()
+        activeFilters = filters
+        draftFilters = filters
+        await reload()
+    }
+
+    func categoryName(for transaction: BudgetBuddyContracts.Transaction) -> String? {
+        categories.first(where: { $0.id == transaction.categoryId })?.name
+    }
+
+    private func loadCategoriesIfNeeded() async {
+        guard categories.isEmpty else { return }
+        do {
+            categories = try await categoriesRepository.fetchAll()
+            categoriesErrorMessage = nil
+        } catch {
+            categoriesErrorMessage = error.localizedDescription
+        }
+    }
+
+    private func reloadAfterMutation() async {
+        let invalidated = transactionsRepository.invalidatedQuery(from: currentQuery(page: 0))
+        activeFilters = Filters(
+            categoryId: invalidated.categoryId,
+            start: invalidated.start,
+            end: invalidated.end,
+            type: invalidated.type,
+            sort: invalidated.sort
+        )
+        draftFilters = activeFilters
+        await reload()
+    }
+
+    private func applyReload(_ page: PaginatedTransactions) {
+        transactions = page.items
+        pageMeta = page.meta
+        if page.items.isEmpty {
+            viewState = .empty
+        } else {
+            viewState = .loaded
+        }
+    }
+
+    private func currentQuery(page: Int) -> TransactionListQuery {
+        TransactionListQuery(
+            page: page,
+            size: 20,
+            categoryId: activeFilters.categoryId,
+            start: activeFilters.start,
+            end: activeFilters.end,
+            type: activeFilters.type,
+            sort: activeFilters.sort
+        )
+    }
+
+    private var defaultCurrencyCode: String {
+        Locale.current.currency?.identifier ?? "USD"
+    }
+}

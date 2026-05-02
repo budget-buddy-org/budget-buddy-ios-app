@@ -65,6 +65,7 @@ final class RootCoordinator {
     var selectedSection: AppSection = .dashboard
     private(set) var categoriesDiagnostics: DiagnosticsState = .idle
     private(set) var transactionsDiagnostics: DiagnosticsState = .idle
+    private(set) var pendingTransactionsFilters: TransactionsFeatureModel.Filters?
 
     enum DiagnosticsState: Equatable {
         case idle
@@ -129,11 +130,21 @@ final class RootCoordinator {
         }
 
         do {
-            let transactionsPage = try await transactionsRepository.fetchFirstPage()
+            let transactionsPage = try await transactionsRepository.list(query: TransactionListQuery())
             transactionsDiagnostics = .success(summary: "\(transactionsPage.items.count) transactions")
         } catch {
             transactionsDiagnostics = .failure(message: error.localizedDescription)
         }
+    }
+
+    func showTransactions(with filters: TransactionsFeatureModel.Filters) {
+        pendingTransactionsFilters = filters
+        selectedSection = .transactions
+    }
+
+    func consumePendingTransactionsFilters() -> TransactionsFeatureModel.Filters? {
+        defer { pendingTransactionsFilters = nil }
+        return pendingTransactionsFilters
     }
 
     private func mapSessionState(_ authState: AuthState) -> SessionState {

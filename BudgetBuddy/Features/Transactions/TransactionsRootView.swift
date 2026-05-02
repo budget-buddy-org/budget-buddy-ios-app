@@ -1,10 +1,232 @@
+import BudgetBuddyContracts
 import SwiftUI
 
 struct TransactionsRootView: View {
+    @Environment(RootCoordinator.self) private var coordinator
+    @State private var model = TransactionsFeatureModel()
+
     var body: some View {
-        FeaturePlaceholderView(
-            title: "Transactions",
-            message: "Phase 2 will add the paginated list, filters, and transaction CRUD flows."
+        transactionsContent
+            .navigationTitle("Transactions")
+            .toolbar {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button {
+                        model.presentFilters()
+                    } label: {
+                        Label("Filters", systemImage: "line.3.horizontal.decrease.circle")
+                    }
+
+                    Button {
+                        Task {
+                            await model.presentCreate()
+                        }
+                    } label: {
+                        Label("Add Transaction", systemImage: "plus")
+                    }
+                }
+            }
+            .task {
+                if let pendingFilters = coordinator.consumePendingTransactionsFilters() {
+                    await model.showTransactions(with: pendingFilters)
+                } else {
+                    await model.loadIfNeeded()
+                }
+            }
+            .sheet(item: sheetBinding) { sheet in
+                switch sheet {
+                case .filters:
+                    TransactionFiltersView(model: model)
+                case .editor:
+                    TransactionEditorView(model: model)
+                }
+            }
+            .refreshable {
+                await model.refresh()
+            }
+            .confirmationDialog(
+                "Delete this transaction?",
+                isPresented: deleteDialogBinding,
+                titleVisibility: .visible
+            ) {
+                Button("Delete", role: .destructive) {
+                    Task {
+                        await model.confirmDelete()
+                    }
+                }
+                Button("Cancel", role: .cancel) {
+                    model.cancelDelete()
+                }
+            } message: {
+                Text("This action cannot be undone.")
+            }
+        #if os(macOS)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        #endif
+    }
+
+    @ViewBuilder
+    private var transactionsContent: some View {
+        switch model.viewState {
+        case .idle:
+            ContentUnavailableView {
+                ProgressView("Loading Transactions")
+            }
+        case .loading where model.transactions.isEmpty:
+            ContentUnavailableView {
+                ProgressView("Loading Transactions")
+            }
+        case .empty:
+            ContentUnavailableView(
+                "No Transactions",
+                systemImage: "tray",
+                description: Text("Try adjusting your filters or add a new transaction.")
+            )
+        case .error(let message) where model.transactions.isEmpty:
+            ContentUnavailableView {
+                Label("Couldn’t Load Transactions", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(message)
+            } actions: {
+                Button("Retry") {
+                    Task {
+                        await model.reload()
+                    }
+                }
+            }
+        default:
+            List {
+                headerSection
+
+                if case .error(let message) = model.viewState, !model.transactions.isEmpty {
+                    Section {
+                        Label(message, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                    }
+                }
+
+                Section {
+                    ForEach(model.transactions) { transaction in
+                        TransactionRow(
+                            transaction: transaction,
+                            categoryName: model.categoryName(for: transaction),
+                            onEdit: {
+                                Task {
+                                    await model.presentEdit(transactionID: transaction.id)
+                                }
+                            },
+                            onDelete: {
+                                model.requestDelete(transactionID: transaction.id)
+                            }
+                        )
+                        .task {
+                            await model.loadMoreIfNeeded(currentItem: transaction)
+                        }
+                    }
+
+                    if model.isLoadingMore {
+                        HStack {
+                            Spacer()
+                            ProgressView()
+                            Spacer()
+                        }
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+        }
+    }
+
+    @ViewBuilder
+    private var headerSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 10) {
+                if let summary = model.activeFilterSummary {
+                    Label(summary, systemImage: "line.3.horizontal.decrease.circle.fill")
+                        .font(.subheadline)
+                } else {
+                    Text("All transactions")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+
+                if model.didVerifyAuthenticatedListCall {
+                    Label("Authenticated transactions list is active.", systemImage: "checkmark.shield")
+                        .font(.caption)
+                        .foregroundStyle(.green)
+                }
+            }
+        }
+    }
+
+    private var sheetBinding: Binding<TransactionsFeatureModel.Sheet?> {
+        Binding(
+            get: { model.presentedSheet },
+            set: { _ in model.dismissSheet() }
         )
+    }
+
+    private var deleteDialogBinding: Binding<Bool> {
+        Binding(
+            get: { model.deleteConfirmationID != nil },
+            set: { isPresented in
+                if !isPresented {
+                    model.cancelDelete()
+                }
+            }
+        )
+    }
+}
+
+private struct TransactionRow: View {
+    let transaction: BudgetBuddyContracts.Transaction
+    let categoryName: String?
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(.headline)
+                    if let categoryName {
+                        Text(categoryName)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Spacer()
+
+                Text(TransactionAmountFormatter.string(fromMinorUnits: transaction.amount, currencyCode: transaction.currency))
+                    .font(.headline)
+                    .foregroundStyle(transaction.type == .expense ? Color.primary : Color.green)
+            }
+
+            HStack {
+                Label(transaction.type.rawValue.capitalized, systemImage: transaction.type == .expense ? "arrow.up.circle" : "arrow.down.circle")
+                Spacer()
+                Text(transaction.date, format: .dateTime.year().month().day())
+                    .foregroundStyle(.secondary)
+            }
+            .font(.caption)
+        }
+        .swipeActions {
+            Button("Delete", role: .destructive, action: onDelete)
+            Button("Edit", action: onEdit)
+                .tint(.blue)
+        }
+        .contextMenu {
+            Button("Edit", action: onEdit)
+            Button("Delete", role: .destructive, action: onDelete)
+        }
+    }
+
+    private var title: String {
+        let trimmed = transaction.description?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let trimmed, !trimmed.isEmpty {
+            return trimmed
+        }
+        return transaction.type == .expense ? "Expense" : "Income"
     }
 }
