@@ -1,23 +1,79 @@
-# BudgetBuddy iOS Docs
+# BudgetBuddy — Native App
 
-`BudgetBuddy` now contains an early native app foundation for the Budget Buddy client. It is not yet a functional product client, but it is no longer only the default Xcode starter scaffold.
+A SwiftUI multiplatform app (iOS, iPadOS, macOS) for the Budget Buddy personal finance product. It talks to the Budget Buddy REST API via generated Swift contracts and uses OIDC for authentication.
 
-This folder's documentation is the planning and specification set for building the native app against the existing product and API sources of truth:
+---
 
-- the web product in `budget-buddy-web-app`
-- the API contract in `budget-buddy-contracts/specs/openapi.yaml`
+## Project layout
 
-Use these documents to guide the native implementation while keeping a clear distinction between:
+```
+BudgetBuddy/
+├── BudgetBuddy/              # Main app target
+│   ├── App/                  # Entry point, coordinator, DI container, shell views
+│   ├── Features/             # Screen-level feature modules
+│   │   ├── Dashboard/        # Monthly summary, category breakdown, recent transactions
+│   │   ├── Transactions/     # Paginated list, add/edit/delete, filters
+│   │   ├── Categories/       # Paginated list, add/edit/delete
+│   │   └── Settings/         # Theme, connectivity status, version, sign-out
+│   ├── Infrastructure/       # Cross-cutting services and repositories
+│   │   ├── API/              # Authenticated client, AppError, ErrorMapper
+│   │   ├── Auth/             # OIDC flow, token store, session management
+│   │   ├── Config/           # Runtime configuration (API URL, OIDC settings)
+│   │   ├── Connectivity/     # NWPathMonitor-based offline detection
+│   │   ├── Preferences/      # UserDefaults-backed user preferences
+│   │   └── Repositories/     # Data access layer over generated contracts
+│   └── SharedUI/             # Reusable view components
+├── BudgetBuddyTests/         # Unit tests
+├── BudgetBuddyUITests/       # UI tests
+└── Docs/                     # Planning and architecture documents
+```
 
-- current native reality: early multiplatform app shell and planning-stage service wiring
-- target native design: proposed architecture, screen mapping, and migration order
+---
 
-The native planning docs assume `FactoryKit` as the primary dependency-injection mechanism for shared services and repositories.
+## Architecture
 
-Documents:
+**Navigation model:** `RootCoordinator` (a `@MainActor @Observable` class) owns session state, bootstrap phase, tab selection, and cross-feature navigation (e.g. dashboard drill-down into transactions). It is injected into the view hierarchy via `@Environment`.
 
-- `01-overview.md` — current product behavior, API constraints, and native parity candidates
-- `02-swiftui-architecture.md` — target SwiftUI architecture for the future native app
-- `03-migration-plan.md` — phased implementation plan from starter app to usable native client
-- `04-screen-mapping.md` — mapping from current web flows to proposed native screens and interactions
-- `05-tasks-backlog.md` — execution checklist for tracking completion across native implementation phases
+**Dependency injection:** [FactoryKit](https://github.com/hmlongco/Factory) — all shared services and repositories are registered as singletons in `AppContainer.swift` (`Container` extension). Feature models resolve dependencies from `Container.shared` by default and accept injected overrides for testing.
+
+**Feature model pattern:** Each feature has a `@MainActor @Observable` model class that owns `ViewState` (idle / loading / loaded / empty / error), drives a `@ViewBuilder` content switch in the root view, and holds sheet/editor state. Views are thin: they observe the model and forward user actions to it.
+
+**Error handling:** Repositories throw `AppError` (mapped from generated `ErrorResponse` by `ErrorMapper`). Feature models store `ViewState.error(AppError)` so views can distinguish transport failures (server unreachable → "Service Unavailable" UI) from structured API errors.
+
+**Concurrency:** `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`. Feature models run on the main actor. Computation-heavy aggregation (e.g. dashboard `buildSummary`) uses `nonisolated` free functions. Connectivity callbacks hop back to `@MainActor` via `Task { @MainActor in ... }`.
+
+**Theme:** `ColorSchemePreference` is persisted to UserDefaults via `PreferencesStore`. `RootView` observes it through `@AppStorage` and applies `.preferredColorScheme(_:)` so changes propagate app-wide without requiring a restart.
+
+---
+
+## Targets
+
+| Target | Description |
+|--------|-------------|
+| `BudgetBuddy` (iOS) | Primary iPhone / iPad build |
+| `BudgetBuddy` (macOS) | Mac Catalyst or native macOS build |
+
+---
+
+## Running locally
+
+1. Ensure the Budget Buddy API server is running (see [`budget-buddy-contracts`](../budget-buddy-contracts)).
+2. Open `BudgetBuddy.xcodeproj` in Xcode 16+.
+3. Select the `BudgetBuddy` scheme and a simulator or device.
+4. Build and run (`⌘R`).
+
+Runtime config (API base URL, OIDC issuer) is read from `BudgetBuddy-Config.plist` bundled with the target. If the file is absent the app falls back to `http://localhost:8080`.
+
+---
+
+## Docs
+
+Planning and specification documents live in [`Docs/`](Docs/):
+
+| File | Contents |
+|------|----------|
+| `01-overview.md` | Product behavior, API constraints, parity candidates |
+| `02-swiftui-architecture.md` | Target SwiftUI architecture |
+| `03-migration-plan.md` | Phased implementation plan |
+| `04-screen-mapping.md` | Web-to-native screen mapping |
+| `05-tasks-backlog.md` | Execution checklist (current completion status) |
