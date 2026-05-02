@@ -3,7 +3,12 @@ import Foundation
 
 nonisolated protocol CategoriesRepository: Sendable {
     func fetchFirstPage() async throws -> PaginatedCategories
+    func fetchPage(_ page: Int) async throws -> PaginatedCategories
     func fetchAll() async throws -> [BudgetBuddyContracts.Category]
+    func get(categoryId: UUID) async throws -> BudgetBuddyContracts.Category
+    func create(name: String) async throws -> BudgetBuddyContracts.Category
+    func update(categoryId: UUID, name: String) async throws -> BudgetBuddyContracts.Category
+    func delete(categoryId: UUID) async throws
 }
 
 nonisolated struct LiveCategoriesRepository: CategoriesRepository {
@@ -16,8 +21,12 @@ nonisolated struct LiveCategoriesRepository: CategoriesRepository {
     }
 
     func fetchFirstPage() async throws -> PaginatedCategories {
+        try await fetchPage(0)
+    }
+
+    func fetchPage(_ page: Int) async throws -> PaginatedCategories {
         do {
-            return try await CategoriesAPI.listCategories(page: 0, size: 20, apiConfiguration: client.apiConfiguration())
+            return try await CategoriesAPI.listCategories(page: page, size: 20, apiConfiguration: client.apiConfiguration())
         } catch {
             throw errorMapper.map(error)
         }
@@ -42,6 +51,45 @@ nonisolated struct LiveCategoriesRepository: CategoriesRepository {
 
                 page += 1
             }
+        } catch {
+            throw errorMapper.map(error)
+        }
+    }
+
+    func get(categoryId: UUID) async throws -> BudgetBuddyContracts.Category {
+        do {
+            return try await CategoriesAPI.getCategory(categoryId: categoryId, apiConfiguration: client.apiConfiguration())
+        } catch {
+            throw errorMapper.map(error)
+        }
+    }
+
+    func create(name: String) async throws -> BudgetBuddyContracts.Category {
+        do {
+            return try await CategoriesAPI.createCategory(
+                categoryWrite: CategoryWrite(name: name),
+                apiConfiguration: client.apiConfiguration()
+            )
+        } catch {
+            throw errorMapper.map(error)
+        }
+    }
+
+    func update(categoryId: UUID, name: String) async throws -> BudgetBuddyContracts.Category {
+        do {
+            return try await CategoriesAPI.replaceCategory(
+                categoryId: categoryId,
+                categoryWrite: CategoryWrite(name: name),
+                apiConfiguration: client.apiConfiguration()
+            )
+        } catch {
+            throw errorMapper.map(error)
+        }
+    }
+
+    func delete(categoryId: UUID) async throws {
+        do {
+            try await CategoriesAPI.deleteCategory(categoryId: categoryId, apiConfiguration: client.apiConfiguration())
         } catch {
             throw errorMapper.map(error)
         }
