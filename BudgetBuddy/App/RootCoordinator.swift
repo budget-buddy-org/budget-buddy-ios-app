@@ -1,5 +1,7 @@
 import Foundation
+import FactoryKit
 import Observation
+import BudgetBuddyContracts
 
 @MainActor
 @Observable
@@ -7,11 +9,14 @@ final class RootCoordinator {
     enum BootstrapPhase: Equatable {
         case launching
         case ready
+        case failed(String)
     }
 
     enum SessionState: Equatable {
-        case unauthenticated
+        case signedOut
+        case signingIn
         case authenticated
+        case sessionExpired
     }
 
     enum AppSection: String, CaseIterable, Identifiable {
@@ -49,15 +54,35 @@ final class RootCoordinator {
         }
     }
 
-    private let bootstrapper: AppBootstrapper
+    private let bootstrapper: any AppBootstrapping
+    private let authCoordinator: AuthCoordinator
+    private let categoriesRepository: CategoriesRepository
+    private let transactionsRepository: TransactionsRepository
 
     private(set) var bootstrapPhase: BootstrapPhase = .launching
-    private(set) var sessionState: SessionState = .unauthenticated
+    private(set) var sessionState: SessionState = .signedOut
     private(set) var dependencies: AppDependencies?
     var selectedSection: AppSection = .dashboard
+    private(set) var categoriesDiagnostics: DiagnosticsState = .idle
+    private(set) var transactionsDiagnostics: DiagnosticsState = .idle
 
-    init(bootstrapper: AppBootstrapper? = nil) {
+    enum DiagnosticsState: Equatable {
+        case idle
+        case loading
+        case success(summary: String)
+        case failure(message: String)
+    }
+
+    init(
+        bootstrapper: AppBootstrapper? = nil,
+        authCoordinator: AuthCoordinator? = nil,
+        categoriesRepository: CategoriesRepository? = nil,
+        transactionsRepository: TransactionsRepository? = nil
+    ) {
         self.bootstrapper = bootstrapper ?? AppBootstrapper()
+        self.authCoordinator = authCoordinator ?? Container.shared.authCoordinator()
+        self.categoriesRepository = categoriesRepository ?? Container.shared.categoriesRepository()
+        self.transactionsRepository = transactionsRepository ?? Container.shared.transactionsRepository()
     }
 
     func start() async {
@@ -66,14 +91,61 @@ final class RootCoordinator {
         }
 
         dependencies = await bootstrapper.bootstrap()
-        bootstrapPhase = .ready
+        if let dependencies {
+            sessionState = mapSessionState(dependencies.initialAuthState)
+            bootstrapPhase = .ready
+        } else {
+            bootstrapPhase = .failed("Bootstrap failed.")
+        }
     }
 
-    func showAuthenticatedShell() {
-        sessionState = .authenticated
+    func signIn() async {
+        sessionState = .signingIn
+
+        do {
+            try await authCoordinator.signIn()
+            sessionState = .authenticated
+        } catch {
+            sessionState = .signedOut
+        }
     }
 
-    func showUnauthenticatedFlow() {
-        sessionState = .unauthenticated
+    func signOut() async {
+        await authCoordinator.signOut()
+        sessionState = .signedOut
+        categoriesDiagnostics = .idle
+        transactionsDiagnostics = .idle
+    }
+
+    func runDiagnostics() async {
+        categoriesDiagnostics = .loading
+        transactionsDiagnostics = .loading
+
+        do {
+            let categoriesPage = try await categoriesRepository.fetchFirstPage()
+            categoriesDiagnostics = .success(summary: "\(categoriesPage.items.count) categories")
+        } catch {
+            categoriesDiagnostics = .failure(message: error.localizedDescription)
+        }
+
+        do {
+            let transactionsPage = try await transactionsRepository.fetchFirstPage()
+            transactionsDiagnostics = .success(summary: "\(transactionsPage.items.count) transactions")
+        } catch {
+            transactionsDiagnostics = .failure(message: error.localizedDescription)
+        }
+    }
+
+    private func mapSessionState(_ authState: AuthState) -> SessionState {
+        switch authState {
+        case .signedOut:
+            .signedOut
+        case .signingIn:
+            .signingIn
+        case .signedIn:
+            .authenticated
+        case .sessionExpired:
+            .sessionExpired
+        }
     }
 }

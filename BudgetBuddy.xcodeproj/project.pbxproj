@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		651A16182FA6788A00073BC5 /* FactoryKit in Frameworks */ = {isa = PBXBuildFile; productRef = 651A16172FA6788A00073BC5 /* FactoryKit */; };
+		651A161B2FA67DCC00073BC5 /* BudgetBuddyContracts in Frameworks */ = {isa = PBXBuildFile; productRef = 651A161A2FA67DCC00073BC5 /* BudgetBuddyContracts */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -56,6 +57,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				651A161B2FA67DCC00073BC5 /* BudgetBuddyContracts in Frameworks */,
 				651A16182FA6788A00073BC5 /* FactoryKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -118,6 +120,7 @@
 			name = BudgetBuddy;
 			packageProductDependencies = (
 				651A16172FA6788A00073BC5 /* FactoryKit */,
+				651A161A2FA67DCC00073BC5 /* BudgetBuddyContracts */,
 			);
 			productName = BudgetBuddy;
 			productReference = 651A15C62FA65EA200073BC5 /* BudgetBuddy.app */;
@@ -203,6 +206,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				651A16162FA6788A00073BC5 /* XCRemoteSwiftPackageReference "Factory" */,
+				651A16192FA67DCC00073BC5 /* XCRemoteSwiftPackageReference "budget-buddy-contracts" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 651A15C72FA65EA200073BC5 /* Products */;
@@ -634,6 +638,14 @@
 				minimumVersion = 3.0.1;
 			};
 		};
+		651A16192FA67DCC00073BC5 /* XCRemoteSwiftPackageReference "budget-buddy-contracts" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/budget-buddy-org/budget-buddy-contracts.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 3.0.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -641,6 +653,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 651A16162FA6788A00073BC5 /* XCRemoteSwiftPackageReference "Factory" */;
 			productName = FactoryKit;
+		};
+		651A161A2FA67DCC00073BC5 /* BudgetBuddyContracts */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 651A16192FA67DCC00073BC5 /* XCRemoteSwiftPackageReference "budget-buddy-contracts" */;
+			productName = BudgetBuddyContracts;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

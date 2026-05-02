@@ -8,8 +8,10 @@ struct SettingsRootView: View {
             title: "Settings",
             message: "Phase 5 will add native settings, resilience controls, and sign-out polish."
         ) {
-            Button("Return To Sign-In Shell") {
-                coordinator.showUnauthenticatedFlow()
+            Button("Sign Out") {
+                Task {
+                    await coordinator.signOut()
+                }
             }
             .buttonStyle(.bordered)
         }

@@ -8,9 +8,11 @@ struct RootView: View {
             switch coordinator.bootstrapPhase {
             case .launching:
                 LaunchScreenView()
+            case .failed(let message):
+                FeaturePlaceholderView(title: "Bootstrap Failed", message: message)
             case .ready:
                 switch coordinator.sessionState {
-                case .unauthenticated:
+                case .signedOut, .signingIn, .sessionExpired:
                     SignInPlaceholderView()
                 case .authenticated:
                     AppShellView()
