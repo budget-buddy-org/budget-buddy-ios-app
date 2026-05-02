@@ -4,7 +4,7 @@
 
 Build a SwiftUI native client for iPhone, iPad, and macOS that matches the current Budget Buddy product behavior while using native patterns for authentication, navigation, state ownership, and persistence.
 
-This document describes the target architecture. It does not describe the current implementation in `BudgetBuddy`, which is still only the starter Xcode scaffold.
+This document describes the target architecture. It does not describe the current implementation in `BudgetBuddy`, which is still only an early native foundation.
 
 ## Architectural Principles
 
@@ -13,6 +13,7 @@ This document describes the target architecture. It does not describe the curren
 - centralize auth, networking, and error mapping early
 - keep server state separate from app state and preferences
 - prefer generated Swift contract models and client surfaces over hand-maintained transport types
+- use `FactoryKit` as the primary dependency registration and resolution mechanism
 
 ## Proposed Layers
 
@@ -20,19 +21,25 @@ This document describes the target architecture. It does not describe the curren
 
 Responsibilities:
 
-- start the app from the current starter scaffold
+- start the app from the current native shell
 - load runtime configuration
 - initialize auth services
 - initialize the shared API client
-- construct repositories and shared stores
+- trigger Factory-backed service and repository composition
 - select the correct root scene based on bootstrap and auth state
 
 Suggested responsibilities and types:
 
 - `BudgetBuddyApp`
 - `AppBootstrapper`
-- `AppDependencies`
 - `RootCoordinator` or equivalent root navigation owner
+
+Dependency composition direction:
+
+- use `FactoryKit` containers or container extensions as the source of truth for shared services
+- keep `AppBootstrapper` focused on startup sequencing, not as a long-lived dependency container
+- treat `AppDependencies` as optional bootstrap or runtime metadata only if it remains useful; it should not become the central service graph
+- resolve dependencies at the app, coordinator, or feature boundary rather than constructing infrastructure services directly inside views
 
 Recommended bootstrap order:
 
@@ -71,6 +78,15 @@ Architecture notes:
 - centralize bearer-token attachment in one network path
 - centralize 401 handling and re-authentication decisions
 - decode RFC 9457 problem details into shared error types
+- register infrastructure services in Factory so app and feature entry points resolve the same shared instances consistently
+
+Planned Factory registration areas for Phase 1:
+
+- runtime configuration
+- auth coordinator
+- token storage and refresh collaborators
+- authenticated API client
+- error logging and preferences services
 
 ### 3. Contracts And Data Access Layer
 
@@ -97,6 +113,7 @@ Repository notes:
 - `TransactionsRepository` should own paginated fetches, filtered queries, detail fetches for edit flows, create/update/delete, and list invalidation rules
 - `CategoriesRepository` should own paginated fetches, create/update/delete, and optimistic delete or undo support if kept
 - `DashboardRepository` should either call a future summary endpoint or temporarily coordinate bounded client-side aggregation over paginated transactions
+- repositories should be registered and resolved through Factory rather than wired through a custom global dependency container
 
 ### 4. Presentation Layer
 
@@ -116,6 +133,7 @@ Suggested screen owners:
 - settings screen state owner
 
 The exact type names do not need to mirror the web app. The important constraint is that views should not call the raw API client directly.
+Views should also avoid manual construction of shared infrastructure services; resolve only the minimal feature dependencies at the appropriate boundary.
 
 ## Navigation Model
 
@@ -209,6 +227,7 @@ Not every web UI mechanism needs a native equivalent, but the underlying product
 
 At the time of writing:
 
-- `BudgetBuddy` is still the default SwiftUI starter app
+- `BudgetBuddy` has an early root flow and multiplatform shell, but no real product services yet
 - no repositories, auth coordinator, or API integration exist yet
+- `FactoryKit` is linked in the project and is the intended DI mechanism for the next implementation stages
 - these layers are implementation targets, not a description of code already present in the app

@@ -11,7 +11,7 @@ Status legend:
 
 - [x] Remove the starter SwiftData item-list domain code that does not belong to Budget Buddy
 - [x] Define the root app structure for authenticated and unauthenticated flows
-- [x] Introduce a dependency bootstrap path for shared services and repositories
+- [x] Introduce app bootstrap wiring that a future Factory-based service graph can plug into
 - [x] Establish baseline folders or groups for app, infrastructure, features, and shared UI
 - [x] Confirm the primary navigation model for iPhone, iPad, and macOS from the existing project targets
 
@@ -21,6 +21,7 @@ Status legend:
 - [ ] Implement a native OIDC sign-in flow suitable for iPhone, iPad, and macOS
 - [ ] Add secure token persistence using Keychain-backed storage
 - [ ] Implement centralized token refresh handling
+- [ ] Register shared auth, API, and repository services through FactoryKit
 - [ ] Add a shared authenticated API client with bearer-token injection
 - [ ] Integrate the generated Swift contracts from `budget-buddy-contracts`
 - [ ] Decode RFC 9457 problem details into shared native error types

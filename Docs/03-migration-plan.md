@@ -33,6 +33,7 @@ The current native implementation should plan around these existing API constrai
 - do not replicate browser or PWA mechanisms literally
 - centralize auth, networking, and contract integration first
 - keep dashboard implementation honest about current API limits
+- use `FactoryKit` as the primary dependency-injection mechanism rather than inventing a custom long-lived container
 
 ## Phase 0: Replace The Starter Shape With Native App Foundations
 
@@ -45,13 +46,18 @@ Goals:
 Deliverables:
 
 - root app structure suitable for authenticated and unauthenticated flows
-- dependency container or bootstrap path
+- Factory-ready app bootstrap wiring for future shared service registration
 - baseline folder and module organization for features and infrastructure
 
 Exit criteria:
 
 - the app structure is ready for auth and API integration work
 - no product documentation implies that the starter template is meaningful domain code
+
+Dependency note:
+
+- Phase 0 establishes the app and root-coordinator structure that `FactoryKit` will plug into
+- it does not require all runtime services to be registered yet
 
 ## Phase 1: Bootstrap, Auth, And Contracts Integration
 
@@ -64,6 +70,7 @@ Deliverables:
 - runtime configuration strategy for API base URL and OIDC settings
 - native OIDC flow with secure token storage
 - centralized token refresh approach
+- Factory-based registration for shared app services and repositories
 - shared authenticated API client
 - integration of generated Swift contracts from `budget-buddy-contracts`
 - shared error mapping for RFC 9457 problem details
@@ -73,6 +80,7 @@ Exit criteria:
 - sign-in and sign-out work
 - authenticated calls to categories or transactions succeed
 - unauthenticated and expired-session behavior is handled consistently
+- Factory registrations provide the real auth, API, and repository dependencies used by the app
 
 ## Phase 2: Transactions
 

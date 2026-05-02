@@ -1,6 +1,6 @@
 # BudgetBuddy iOS Docs
 
-`BudgetBuddy` currently contains the default SwiftUI multiplatform starter app created by Xcode. It is not yet a functional Budget Buddy client.
+`BudgetBuddy` now contains an early native app foundation for the Budget Buddy client. It is not yet a functional product client, but it is no longer only the default Xcode starter scaffold.
 
 This folder's documentation is the planning and specification set for building the native app against the existing product and API sources of truth:
 
@@ -9,8 +9,10 @@ This folder's documentation is the planning and specification set for building t
 
 Use these documents to guide the native implementation while keeping a clear distinction between:
 
-- current native reality: starter SwiftUI scaffold only
+- current native reality: early multiplatform app shell and planning-stage service wiring
 - target native design: proposed architecture, screen mapping, and migration order
+
+The native planning docs assume `FactoryKit` as the primary dependency-injection mechanism for shared services and repositories.
 
 Documents:
 
