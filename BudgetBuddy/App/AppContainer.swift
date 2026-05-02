@@ -50,6 +50,20 @@ extension Container {
     }
 
     var dashboardRepository: Factory<DashboardRepository> {
-        self { PlaceholderDashboardRepository() as DashboardRepository }.singleton
+        self {
+            LiveDashboardRepository(
+                transactionsRepository: self.transactionsRepository(),
+                categoriesRepository: self.categoriesRepository()
+            ) as DashboardRepository
+        }
+        .singleton
+    }
+
+    var preferencesStore: Factory<PreferencesStore> {
+        self { UserDefaultsPreferencesStore() as PreferencesStore }.singleton
+    }
+
+    var connectivityMonitor: Factory<ConnectivityMonitor> {
+        self { NWConnectivityMonitor() as ConnectivityMonitor }.singleton
     }
 }

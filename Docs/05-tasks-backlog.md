@@ -38,44 +38,44 @@ Status legend:
 - [x] Implement the delete transaction flow
 - [x] Add list invalidation and refresh behavior after transaction mutations
 - [x] Add optimistic delete behavior where it remains safe and understandable
-- [ ] Implement dashboard drill-down navigation into filtered transaction views
+- [x] Implement dashboard drill-down navigation into filtered transaction views
 - [ ] Verify transaction amount handling uses minor units consistently in display and editing
 
 ## Phase 3: Categories
 
-- [ ] Implement the paginated categories list screen
-- [ ] Implement the add category flow
-- [ ] Implement the edit category flow
-- [ ] Implement explicit delete confirmation for categories
-- [ ] Decide whether category delete undo should exist on native
-- [ ] Implement category delete behavior
-- [ ] Implement category delete undo behavior if the native UX decision keeps it
-- [ ] Propagate category changes into transaction forms and dashboard labeling
-- [ ] Implement category loading, empty, and error states
+- [x] Implement the paginated categories list screen
+- [x] Implement the add category flow
+- [x] Implement the edit category flow
+- [x] Implement explicit delete confirmation for categories
+- [x] Decide whether category delete undo should exist on native
+- [x] Implement category delete behavior
+- [x] Implement category delete undo behavior if the native UX decision keeps it
+- [x] Propagate category changes into transaction forms and dashboard labeling
+- [x] Implement category loading, empty, and error states
 
 ## Phase 4: Dashboard
 
-- [ ] Implement the dashboard month-selection flow
-- [ ] Implement balance, income, and expense summary presentation
-- [ ] Implement expense breakdown by category
-- [ ] Implement recent transactions on the dashboard
-- [ ] Implement dashboard navigation into filtered transaction views
+- [x] Implement the dashboard month-selection flow
+- [x] Implement balance, income, and expense summary presentation
+- [x] Implement expense breakdown by category
+- [x] Implement recent transactions on the dashboard
+- [x] Implement dashboard navigation into filtered transaction views
 - [ ] Add support for a contract-backed summary endpoint if it becomes available
-- [ ] Implement a fallback dashboard aggregation path over paginated transactions with explicit fetch caps
+- [x] Implement a fallback dashboard aggregation path over paginated transactions with explicit fetch caps
 - [ ] Verify dashboard calculations remain accurate for the selected period
 - [ ] Review dashboard performance on iPhone, iPad, and macOS
 
 ## Phase 5: Settings, Resilience, And Polish
 
-- [ ] Define the native settings structure
-- [ ] Implement theme mode support if retained for native
-- [ ] Decide which web appearance preferences should be kept, redesigned, or dropped
-- [ ] Implement supported appearance preferences after the native settings review
+- [x] Define the native settings structure
+- [x] Implement theme mode support if retained for native
+- [x] Decide which web appearance preferences should be kept, redesigned, or dropped
+- [x] Implement supported appearance preferences after the native settings review
 - [ ] Implement profile-link behavior if supported by the identity provider
-- [ ] Implement sign-out access from settings
-- [ ] Surface version or build information for support workflows
-- [ ] Implement offline status messaging
-- [ ] Implement API-unavailable status messaging
+- [x] Implement sign-out access from settings
+- [x] Surface version or build information for support workflows
+- [x] Implement offline status messaging
+- [x] Implement API-unavailable status messaging
 - [ ] Standardize success and error feedback patterns across feature flows
 - [ ] Complete an accessibility review of primary flows
 

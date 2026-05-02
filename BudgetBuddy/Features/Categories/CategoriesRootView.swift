@@ -63,11 +63,16 @@ struct CategoriesRootView: View {
                 systemImage: "tray",
                 description: Text("Add a category to get started.")
             )
-        case .error(let message) where model.categories.isEmpty:
+        case .error(let appError) where model.categories.isEmpty:
             ContentUnavailableView {
-                Label("Couldn't Load Categories", systemImage: "exclamationmark.triangle")
+                Label(
+                    appError.isTransport ? "Service Unavailable" : "Couldn't Load Categories",
+                    systemImage: appError.isTransport ? "exclamationmark.icloud" : "exclamationmark.triangle"
+                )
             } description: {
-                Text(message)
+                Text(appError.isTransport
+                    ? "The server couldn't be reached. Check your connection and try again."
+                    : (appError.localizedDescription ?? "An unknown error occurred."))
             } actions: {
                 Button("Retry") {
                     Task {
@@ -77,10 +82,13 @@ struct CategoriesRootView: View {
             }
         default:
             List {
-                if case .error(let message) = model.viewState, !model.categories.isEmpty {
+                if case .error(let appError) = model.viewState, !model.categories.isEmpty {
                     Section {
-                        Label(message, systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
+                        Label(
+                            appError.isTransport ? "Service Unavailable" : (appError.localizedDescription ?? "An unknown error occurred."),
+                            systemImage: appError.isTransport ? "exclamationmark.icloud" : "exclamationmark.triangle"
+                        )
+                        .foregroundStyle(.orange)
                     }
                 }
 

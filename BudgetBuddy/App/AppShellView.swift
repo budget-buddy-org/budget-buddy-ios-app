@@ -1,9 +1,9 @@
 import SwiftUI
 
 struct AppShellView: View {
-    
+
     @Environment(RootCoordinator.self) private var coordinator
-    
+
     private var selectedSectionBinding: Binding<RootCoordinator.AppSection> {
         Binding(
             get: { coordinator.selectedSection },
@@ -20,10 +20,26 @@ struct AppShellView: View {
                 splitShell
             }
 #else
-            
             splitShell
 #endif
         }
+        .overlay(alignment: .bottom) {
+            if !coordinator.connectivityMonitor.isConnected {
+                offlineBanner
+            }
+        }
+    }
+
+    private var offlineBanner: some View {
+        Label("No Internet Connection", systemImage: "wifi.slash")
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(Color.secondary, in: Capsule())
+            .padding(.bottom, 8)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .animation(.spring(duration: 0.3), value: coordinator.connectivityMonitor.isConnected)
     }
 
 #if os(iOS)

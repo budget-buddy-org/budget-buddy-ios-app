@@ -11,7 +11,7 @@ final class TransactionsFeatureModel {
         case loading
         case loaded
         case empty
-        case error(String)
+        case error(AppError)
     }
 
     enum EditorMode: Equatable, Identifiable {
@@ -123,7 +123,7 @@ final class TransactionsFeatureModel {
         } catch {
             transactions.removeAll()
             pageMeta = nil
-            viewState = .error(error.localizedDescription)
+            viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
         }
     }
 
@@ -147,7 +147,7 @@ final class TransactionsFeatureModel {
             self.pageMeta = page.meta
         } catch {
             if case .loaded = viewState {
-                viewState = .error(error.localizedDescription)
+                viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
             }
         }
     }
@@ -193,7 +193,7 @@ final class TransactionsFeatureModel {
             editorDraft = TransactionDraft(transaction: transaction)
             presentedSheet = .editor(.edit(transactionID))
         } catch {
-            viewState = .error(error.localizedDescription)
+            viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
         }
 
         isSaving = false

@@ -58,6 +58,7 @@ final class RootCoordinator {
     private let authCoordinator: AuthCoordinator
     private let categoriesRepository: CategoriesRepository
     private let transactionsRepository: TransactionsRepository
+    let connectivityMonitor: ConnectivityMonitor
 
     private(set) var bootstrapPhase: BootstrapPhase = .launching
     private(set) var sessionState: SessionState = .signedOut
@@ -78,12 +79,14 @@ final class RootCoordinator {
         bootstrapper: AppBootstrapper? = nil,
         authCoordinator: AuthCoordinator? = nil,
         categoriesRepository: CategoriesRepository? = nil,
-        transactionsRepository: TransactionsRepository? = nil
+        transactionsRepository: TransactionsRepository? = nil,
+        connectivityMonitor: ConnectivityMonitor? = nil
     ) {
         self.bootstrapper = bootstrapper ?? AppBootstrapper()
         self.authCoordinator = authCoordinator ?? Container.shared.authCoordinator()
         self.categoriesRepository = categoriesRepository ?? Container.shared.categoriesRepository()
         self.transactionsRepository = transactionsRepository ?? Container.shared.transactionsRepository()
+        self.connectivityMonitor = connectivityMonitor ?? Container.shared.connectivityMonitor()
     }
 
     func start() async {
@@ -91,6 +94,7 @@ final class RootCoordinator {
             return
         }
 
+        connectivityMonitor.startMonitoring()
         dependencies = await bootstrapper.bootstrap()
         if let dependencies {
             sessionState = mapSessionState(dependencies.initialAuthState)

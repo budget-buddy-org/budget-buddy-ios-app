@@ -2,6 +2,11 @@ import SwiftUI
 
 struct RootView: View {
     @State private var coordinator = RootCoordinator()
+    @AppStorage("colorSchemePreference") private var colorSchemeRaw: String = ColorSchemePreference.system.rawValue
+
+    private var colorScheme: ColorScheme? {
+        (ColorSchemePreference(rawValue: colorSchemeRaw) ?? .system).swiftUIColorScheme
+    }
 
     var body: some View {
         Group {
@@ -20,6 +25,7 @@ struct RootView: View {
             }
         }
         .environment(coordinator)
+        .preferredColorScheme(colorScheme)
         .task {
             await coordinator.start()
         }

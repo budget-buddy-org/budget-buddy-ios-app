@@ -20,6 +20,13 @@ nonisolated enum AppError: Error, LocalizedError, Sendable, Equatable {
     }
 }
 
+extension AppError {
+    var isTransport: Bool {
+        if case .transport = self { return true }
+        return false
+    }
+}
+
 nonisolated struct ErrorMapper {
     func map(_ error: Error) -> AppError {
         guard let error = error as? ErrorResponse else {

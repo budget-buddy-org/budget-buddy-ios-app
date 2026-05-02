@@ -11,7 +11,7 @@ final class CategoriesFeatureModel {
         case loading
         case loaded
         case empty
-        case error(String)
+        case error(AppError)
     }
 
     enum EditorMode: Equatable, Identifiable {
@@ -75,7 +75,7 @@ final class CategoriesFeatureModel {
         } catch {
             categories.removeAll()
             pageMeta = nil
-            viewState = .error(error.localizedDescription)
+            viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
         }
     }
 
@@ -99,7 +99,7 @@ final class CategoriesFeatureModel {
             self.pageMeta = page.meta
         } catch {
             if case .loaded = viewState {
-                viewState = .error(error.localizedDescription)
+                viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
             }
         }
     }
@@ -121,7 +121,7 @@ final class CategoriesFeatureModel {
             editorDraft = category.name
             presentedSheet = .editor(.edit(categoryId))
         } catch {
-            viewState = .error(error.localizedDescription)
+            viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
         }
 
         isSaving = false
