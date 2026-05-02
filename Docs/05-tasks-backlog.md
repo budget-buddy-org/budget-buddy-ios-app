@@ -9,11 +9,11 @@ Status legend:
 
 ## Phase 0: Starter App Replacement And Foundations
 
-- [ ] Remove the starter SwiftData item-list domain code that does not belong to Budget Buddy
-- [ ] Define the root app structure for authenticated and unauthenticated flows
-- [ ] Introduce a dependency bootstrap path for shared services and repositories
-- [ ] Establish baseline folders or groups for app, infrastructure, features, and shared UI
-- [ ] Confirm the primary navigation model for iPhone, iPad, and macOS from the existing project targets
+- [x] Remove the starter SwiftData item-list domain code that does not belong to Budget Buddy
+- [x] Define the root app structure for authenticated and unauthenticated flows
+- [x] Introduce a dependency bootstrap path for shared services and repositories
+- [x] Establish baseline folders or groups for app, infrastructure, features, and shared UI
+- [x] Confirm the primary navigation model for iPhone, iPad, and macOS from the existing project targets
 
 ## Phase 1: Bootstrap, Auth, And Contracts Integration
 
