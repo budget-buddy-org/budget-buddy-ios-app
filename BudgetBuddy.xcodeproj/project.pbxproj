@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		651A16182FA6788A00073BC5 /* FactoryKit in Frameworks */ = {isa = PBXBuildFile; productRef = 651A16172FA6788A00073BC5 /* FactoryKit */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		651A15D62FA65EA400073BC5 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -52,6 +56,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				651A16182FA6788A00073BC5 /* FactoryKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -112,6 +117,7 @@
 			);
 			name = BudgetBuddy;
 			packageProductDependencies = (
+				651A16172FA6788A00073BC5 /* FactoryKit */,
 			);
 			productName = BudgetBuddy;
 			productReference = 651A15C62FA65EA200073BC5 /* BudgetBuddy.app */;
@@ -195,6 +201,9 @@
 			);
 			mainGroup = 651A15BD2FA65EA200073BC5;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				651A16162FA6788A00073BC5 /* XCRemoteSwiftPackageReference "Factory" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 651A15C72FA65EA200073BC5 /* Products */;
 			projectDirPath = "";
@@ -615,6 +624,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		651A16162FA6788A00073BC5 /* XCRemoteSwiftPackageReference "Factory" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/hmlongco/Factory";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 3.0.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		651A16172FA6788A00073BC5 /* FactoryKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 651A16162FA6788A00073BC5 /* XCRemoteSwiftPackageReference "Factory" */;
+			productName = FactoryKit;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 651A15BE2FA65EA200073BC5 /* Project object */;
 }
