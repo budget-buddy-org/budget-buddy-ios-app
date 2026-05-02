@@ -54,7 +54,7 @@ struct TransactionFiltersView: View {
                     }
                 }
 
-                ToolbarItem(placement: .bottomBar) {
+                ToolbarItem(placement: .destructiveAction) {
                     Button("Reset") {
                         model.resetDraftFilters()
                     }

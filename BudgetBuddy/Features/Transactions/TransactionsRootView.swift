@@ -90,7 +90,7 @@ struct TransactionsRootView: View {
             } description: {
                 Text(appError.isTransport
                     ? "The server couldn’t be reached. Check your connection and try again."
-                    : (appError.localizedDescription ?? "An unknown error occurred."))
+                    : appError.localizedDescription)
             } actions: {
                 Button("Retry") {
                     Task {
@@ -105,7 +105,7 @@ struct TransactionsRootView: View {
                 if case .error(let appError) = model.viewState, !model.transactions.isEmpty {
                     Section {
                         Label(
-                            appError.isTransport ? "Service Unavailable" : (appError.localizedDescription ?? "An unknown error occurred."),
+                            appError.isTransport ? "Service Unavailable" : appError.localizedDescription,
                             systemImage: appError.isTransport ? "exclamationmark.icloud" : "exclamationmark.triangle"
                         )
                         .foregroundStyle(.orange)
@@ -140,7 +140,7 @@ struct TransactionsRootView: View {
                     }
                 }
             }
-            .listStyle(.insetGrouped)
+            .listStyle(.inset)
         }
     }
 

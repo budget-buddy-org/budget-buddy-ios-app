@@ -34,19 +34,52 @@
 		651A15DF2FA65EA400073BC5 /* BudgetBuddyUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BudgetBuddyUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		651A16202FA67DCD00073BC5 /* Exceptions for "BudgetBuddy" folder in "BudgetBuddy" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				App/README.md,
+				Features/README.md,
+				Features/Categories/README.md,
+				Features/Dashboard/README.md,
+				Features/Transactions/README.md,
+				Infrastructure/README.md,
+				Infrastructure/API/README.md,
+				Infrastructure/Auth/README.md,
+				Infrastructure/Repositories/README.md,
+			);
+			target = 651A15C52FA65EA200073BC5 /* BudgetBuddy */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		651A15C82FA65EA200073BC5 /* BudgetBuddy */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				651A16202FA67DCD00073BC5 /* Exceptions for "BudgetBuddy" folder in "BudgetBuddy" target */,
+			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
 			path = BudgetBuddy;
 			sourceTree = "<group>";
 		};
 		651A15D82FA65EA400073BC5 /* BudgetBuddyTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
 			path = BudgetBuddyTests;
 			sourceTree = "<group>";
 		};
 		651A15E22FA65EA400073BC5 /* BudgetBuddyUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
 			path = BudgetBuddyUITests;
 			sourceTree = "<group>";
 		};
