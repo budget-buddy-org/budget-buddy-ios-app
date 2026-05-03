@@ -1,0 +1,78 @@
+#if DEBUG
+import BudgetBuddyContracts
+import FactoryKit
+import Foundation
+
+// MARK: - Mock repositories
+
+nonisolated struct MockCategoriesRepository: CategoriesRepository {
+    func fetchFirstPage() async throws -> PaginatedCategories { .preview }
+    func fetchPage(_ page: Int) async throws -> PaginatedCategories { .preview }
+    func fetchAll() async throws -> [BudgetBuddyContracts.Category] { BudgetBuddyContracts.Category.previewList }
+    func get(categoryId: UUID) async throws -> BudgetBuddyContracts.Category {
+        BudgetBuddyContracts.Category.previewList.first(where: { $0.id == categoryId })
+            ?? .previewGroceries
+    }
+    func create(name: String) async throws -> BudgetBuddyContracts.Category {
+        BudgetBuddyContracts.Category(id: UUID(), name: name)
+    }
+    func update(categoryId: UUID, name: String) async throws -> BudgetBuddyContracts.Category {
+        BudgetBuddyContracts.Category(id: categoryId, name: name)
+    }
+    func delete(categoryId: UUID) async throws {}
+}
+
+nonisolated struct MockTransactionsRepository: TransactionsRepository {
+    func list(query: TransactionListQuery) async throws -> PaginatedTransactions { .preview }
+    func get(transactionID: UUID) async throws -> Transaction {
+        Transaction.previewList.first(where: { $0.id == transactionID }) ?? .preview
+    }
+    func create(draft: TransactionDraft) async throws -> Transaction {
+        Transaction(
+            id: UUID(),
+            categoryId: draft.categoryId ?? BudgetBuddyContracts.Category.previewGroceries.id,
+            amount: draft.amountMinorUnits ?? 0,
+            type: draft.type,
+            currency: draft.currency,
+            date: draft.date,
+            description: draft.description
+        )
+    }
+    func update(transactionID: UUID, draft: TransactionDraft) async throws -> Transaction {
+        Transaction(
+            id: transactionID,
+            categoryId: draft.categoryId ?? BudgetBuddyContracts.Category.previewGroceries.id,
+            amount: draft.amountMinorUnits ?? 0,
+            type: draft.type,
+            currency: draft.currency,
+            date: draft.date,
+            description: draft.description
+        )
+    }
+    func delete(transactionID: UUID) async throws {}
+    func invalidatedQuery(from query: TransactionListQuery) -> TransactionListQuery { query }
+}
+
+nonisolated struct MockDashboardRepository: DashboardRepository {
+    func fetchSummary(year: Int, month: Int) async throws -> DashboardSummary { .preview }
+}
+
+// MARK: - Mock ConnectivityMonitor
+
+final class MockConnectivityMonitor: ConnectivityMonitor, @unchecked Sendable {
+    var isConnected: Bool = true
+    func startMonitoring() {}
+    func stopMonitoring() {}
+}
+
+// MARK: - Container preview registration
+
+extension Container {
+    static func registerMocks() {
+        shared.categoriesRepository.register { MockCategoriesRepository() }
+        shared.transactionsRepository.register { MockTransactionsRepository() }
+        shared.dashboardRepository.register { MockDashboardRepository() }
+        shared.connectivityMonitor.register { MockConnectivityMonitor() }
+    }
+}
+#endif

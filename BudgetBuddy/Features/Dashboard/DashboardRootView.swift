@@ -1,5 +1,6 @@
 import SwiftUI
 import BudgetBuddyContracts
+import FactoryKit
 
 struct DashboardRootView: View {
     @State private var model = DashboardFeatureModel()
@@ -295,6 +296,7 @@ private struct CategoryBreakdownRow: View {
 }
 
 #Preview {
-    NavigationStack { DashboardRootView() }
-        .environment(RootCoordinator())
+    let _ = Container.registerMocks()
+    return NavigationStack { DashboardRootView() }
+        .environment(RootCoordinator(connectivityMonitor: MockConnectivityMonitor()))
 }

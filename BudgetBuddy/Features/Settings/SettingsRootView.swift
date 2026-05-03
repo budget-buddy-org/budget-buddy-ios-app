@@ -79,5 +79,5 @@ private final class SettingsFeatureModel {
 
 #Preview {
     NavigationStack { SettingsRootView() }
-        .environment(RootCoordinator())
+        .environment(RootCoordinator(connectivityMonitor: MockConnectivityMonitor()))
 }

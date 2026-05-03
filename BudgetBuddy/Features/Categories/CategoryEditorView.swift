@@ -73,5 +73,5 @@ struct CategoryEditorView: View {
 }
 
 #Preview {
-    CategoryEditorView(model: CategoriesFeatureModel())
+    CategoryEditorView(model: CategoriesFeatureModel(repository: MockCategoriesRepository()))
 }

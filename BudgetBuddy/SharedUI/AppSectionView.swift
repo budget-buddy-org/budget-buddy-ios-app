@@ -1,4 +1,5 @@
 import SwiftUI
+import FactoryKit
 
 struct AppSectionView: View {
     let section: RootCoordinator.AppSection
@@ -18,21 +19,24 @@ struct AppSectionView: View {
 }
 
 #Preview("Dashboard") {
-    NavigationStack { AppSectionView(section: .dashboard) }
-        .environment(RootCoordinator())
+    let _ = Container.registerMocks()
+    return NavigationStack { AppSectionView(section: .dashboard) }
+        .environment(RootCoordinator(connectivityMonitor: MockConnectivityMonitor()))
 }
 
 #Preview("Transactions") {
-    NavigationStack { AppSectionView(section: .transactions) }
-        .environment(RootCoordinator())
+    let _ = Container.registerMocks()
+    return NavigationStack { AppSectionView(section: .transactions) }
+        .environment(RootCoordinator(connectivityMonitor: MockConnectivityMonitor()))
 }
 
 #Preview("Categories") {
-    NavigationStack { AppSectionView(section: .categories) }
-        .environment(RootCoordinator())
+    let _ = Container.registerMocks()
+    return NavigationStack { AppSectionView(section: .categories) }
+        .environment(RootCoordinator(connectivityMonitor: MockConnectivityMonitor()))
 }
 
 #Preview("Settings") {
     NavigationStack { AppSectionView(section: .settings) }
-        .environment(RootCoordinator())
+        .environment(RootCoordinator(connectivityMonitor: MockConnectivityMonitor()))
 }

@@ -153,5 +153,8 @@ struct TransactionEditorView: View {
 }
 
 #Preview {
-    TransactionEditorView(model: TransactionsFeatureModel())
+    TransactionEditorView(model: TransactionsFeatureModel(
+        transactionsRepository: MockTransactionsRepository(),
+        categoriesRepository: MockCategoriesRepository()
+    ))
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import FactoryKit
 
 struct AppShellView: View {
 
@@ -98,6 +99,7 @@ struct AppShellView: View {
 }
 
 #Preview {
-    AppShellView()
-        .environment(RootCoordinator())
+    let _ = Container.registerMocks()
+    return AppShellView()
+        .environment(RootCoordinator(connectivityMonitor: MockConnectivityMonitor()))
 }

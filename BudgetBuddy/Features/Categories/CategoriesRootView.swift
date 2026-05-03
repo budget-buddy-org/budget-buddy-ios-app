@@ -1,5 +1,6 @@
 import BudgetBuddyContracts
 import SwiftUI
+import FactoryKit
 
 struct CategoriesRootView: View {
     @State private var model = CategoriesFeatureModel()
@@ -170,5 +171,6 @@ private struct CategoryRow: View {
 }
 
 #Preview {
-    NavigationStack { CategoriesRootView() }
+    let _ = Container.registerMocks()
+    return NavigationStack { CategoriesRootView() }
 }

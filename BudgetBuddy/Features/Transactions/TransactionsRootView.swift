@@ -1,5 +1,6 @@
 import BudgetBuddyContracts
 import SwiftUI
+import FactoryKit
 
 struct TransactionsRootView: View {
     @Environment(RootCoordinator.self) private var coordinator
@@ -240,6 +241,7 @@ private struct TransactionRow: View {
 }
 
 #Preview {
-    NavigationStack { TransactionsRootView() }
-        .environment(RootCoordinator())
+    let _ = Container.registerMocks()
+    return NavigationStack { TransactionsRootView() }
+        .environment(RootCoordinator(connectivityMonitor: MockConnectivityMonitor()))
 }
