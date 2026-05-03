@@ -1,7 +1,8 @@
-import Foundation
-import FactoryKit
-import Observation
 import BudgetBuddyContracts
+import FactoryKit
+import Foundation
+import Observation
+import OSLog
 
 @MainActor
 @Observable
@@ -94,24 +95,30 @@ final class RootCoordinator {
             return
         }
 
+        Logger.core.debug("rootCoordinator: start")
         connectivityMonitor.startMonitoring()
         do {
             let dependencies = try await bootstrapper.bootstrap()
             self.dependencies = dependencies
             sessionState = mapSessionState(dependencies.initialAuthState)
             bootstrapPhase = .ready
+            Logger.core.info("rootCoordinator: bootstrap complete, sessionState=\(String(describing: self.sessionState))")
         } catch {
+            Logger.core.error("rootCoordinator: bootstrap failed — \(error)")
             bootstrapPhase = .failed(error.localizedDescription)
         }
     }
 
     func signIn() async {
+        Logger.core.debug("rootCoordinator: signIn")
         sessionState = .signingIn
 
         do {
             try await authCoordinator.signIn()
             sessionState = .authenticated
+            Logger.core.info("rootCoordinator: signIn succeeded")
         } catch {
+            Logger.core.error("rootCoordinator: signIn failed — \(error)")
             sessionState = .signedOut
         }
     }
@@ -121,6 +128,7 @@ final class RootCoordinator {
         sessionState = .signedOut
         categoriesDiagnostics = .idle
         transactionsDiagnostics = .idle
+        Logger.core.info("rootCoordinator: signOut")
     }
 
     func runDiagnostics() async {
@@ -140,6 +148,8 @@ final class RootCoordinator {
         } catch {
             transactionsDiagnostics = .failure(message: error.localizedDescription)
         }
+
+        Logger.core.debug("rootCoordinator: diagnostics — categories=\(String(describing: self.categoriesDiagnostics)) transactions=\(String(describing: self.transactionsDiagnostics))")
     }
 
     func showTransactions(with filters: TransactionsFeatureModel.Filters) {

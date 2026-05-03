@@ -6,6 +6,7 @@ import AppKit
 #endif
 import CryptoKit
 import Foundation
+import OSLog
 
 nonisolated protocol AuthCoordinator: AnyObject, Sendable {
     var state: AuthState { get async }
@@ -68,18 +69,22 @@ actor OIDCAuthCoordinator: AuthCoordinator {
         session = try tokenStore.loadSession()
 
         guard let session else {
+            Logger.core.debug("restoreSession: no stored session")
             stateStorage = .signedOut
             return stateStorage
         }
 
         if isSessionValid(session) {
+            Logger.core.debug("restoreSession: session valid, signed in")
             stateStorage = .signedIn
             return stateStorage
         }
 
+        Logger.core.debug("restoreSession: session expired, attempting refresh")
         if try await refreshSessionIfPossible() != nil {
             stateStorage = .signedIn
         } else {
+            Logger.core.error("restoreSession: refresh failed, session cleared")
             try? tokenStore.clearSession()
             self.session = nil
             stateStorage = .sessionExpired
@@ -93,6 +98,7 @@ actor OIDCAuthCoordinator: AuthCoordinator {
             throw AuthCoordinatorError.missingConfig
         }
 
+        Logger.core.debug("signIn: starting OIDC flow")
         stateStorage = .signingIn
         let discovery = try await fetchDiscoveryDocument(for: config)
         discoveryDocument = discovery
@@ -147,12 +153,14 @@ actor OIDCAuthCoordinator: AuthCoordinator {
         try tokenStore.saveSession(session)
         self.session = session
         stateStorage = .signedIn
+        Logger.core.info("signIn: signed in successfully")
     }
 
     func signOut() async {
         try? tokenStore.clearSession()
         session = nil
         stateStorage = .signedOut
+        Logger.core.info("signOut: session cleared")
     }
 
     func validAccessToken() async throws -> String? {
@@ -165,10 +173,13 @@ actor OIDCAuthCoordinator: AuthCoordinator {
         }
 
         if isSessionValid(session) {
+            Logger.core.debug("validAccessToken: token still valid")
             return session.accessToken
         }
 
+        Logger.core.debug("validAccessToken: token expired, refreshing")
         guard let refreshed = try await refreshSessionIfPossible() else {
+            Logger.core.error("validAccessToken: refresh failed, session expired")
             try? tokenStore.clearSession()
             self.session = nil
             stateStorage = .sessionExpired
@@ -181,8 +192,11 @@ actor OIDCAuthCoordinator: AuthCoordinator {
 
     func handleUnauthorizedResponse() async -> Bool {
         do {
-            return try await refreshSessionIfPossible() != nil
+            let refreshed = try await refreshSessionIfPossible() != nil
+            Logger.core.debug("handleUnauthorizedResponse: refreshed=\(refreshed)")
+            return refreshed
         } catch {
+            Logger.core.debug("handleUnauthorizedResponse: refreshed=false")
             return false
         }
     }
@@ -193,9 +207,11 @@ actor OIDCAuthCoordinator: AuthCoordinator {
         }
 
         if let refreshTask {
+            Logger.core.debug("refreshSession: coalescing with existing refresh task")
             return try await refreshTask.value
         }
 
+        Logger.core.debug("refreshSession: starting token refresh")
         let task = Task<AuthSession?, Error> {
             let discovery = try await self.fetchDiscoveryDocument(for: config)
             let response = try await self.refreshToken(
@@ -218,10 +234,12 @@ actor OIDCAuthCoordinator: AuthCoordinator {
 
     private func fetchDiscoveryDocument(for config: AppRuntimeConfig) async throws -> OIDCDiscoveryDocument {
         if let discoveryDocument {
+            Logger.core.debug("discovery: using cached document")
             return discoveryDocument
         }
 
         let discoveryURL = config.oidcIssuer.appending(path: ".well-known/openid-configuration")
+        Logger.core.debug("discovery: fetching from \(discoveryURL.absoluteString)")
         let (data, _) = try await URLSession.shared.data(from: discoveryURL)
         let document = try JSONDecoder().decode(OIDCDiscoveryDocument.self, from: data)
         discoveryDocument = document
@@ -235,6 +253,7 @@ actor OIDCAuthCoordinator: AuthCoordinator {
         config: AppRuntimeConfig,
         discovery: OIDCDiscoveryDocument
     ) async throws -> OIDCTokenResponse {
+        Logger.core.debug("tokenExchange: exchanging authorization code")
         var request = URLRequest(url: discovery.tokenEndpoint)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
@@ -254,6 +273,7 @@ actor OIDCAuthCoordinator: AuthCoordinator {
         config: AppRuntimeConfig,
         discovery: OIDCDiscoveryDocument
     ) async throws -> OIDCTokenResponse {
+        Logger.core.debug("tokenRefresh: requesting new tokens")
         var request = URLRequest(url: discovery.tokenEndpoint)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")

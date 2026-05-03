@@ -1,5 +1,6 @@
 import BudgetBuddyContracts
 import Foundation
+import OSLog
 
 nonisolated struct TransactionListQuery: Sendable, Equatable {
     var page: Int = 0
@@ -64,34 +65,30 @@ nonisolated struct LiveTransactionsRepository: TransactionsRepository {
     }
 
     func list(query: TransactionListQuery) async throws -> PaginatedTransactions {
+        Logger.core.debug("transactions.list: page=\(query.page)")
         do {
-            return try await TransactionsAPI.listTransactions(
-                page: query.page,
-                size: query.size,
-                categoryId: query.categoryId,
-                start: query.start,
-                end: query.end,
-                type: query.type,
-                sort: query.sort,
-                apiConfiguration: client.apiConfiguration()
-            )
+            return try await listTransactions(query: query)
         } catch {
+            Logger.core.error("transactions.list: error — \(error)")
             throw errorMapper.map(error)
         }
     }
 
     func get(transactionID: UUID) async throws -> Transaction {
+        Logger.core.debug("transactions.get: id=\(transactionID)")
         do {
             return try await TransactionsAPI.getTransaction(
                 transactionId: transactionID,
                 apiConfiguration: client.apiConfiguration()
             )
         } catch {
+            Logger.core.error("transactions.get: error — \(error)")
             throw errorMapper.map(error)
         }
     }
 
     func create(draft: TransactionDraft) async throws -> Transaction {
+        Logger.core.debug("transactions.create")
         let transactionWrite = try makeWrite(from: draft)
 
         do {
@@ -100,11 +97,13 @@ nonisolated struct LiveTransactionsRepository: TransactionsRepository {
                 apiConfiguration: client.apiConfiguration()
             )
         } catch {
+            Logger.core.error("transactions.create: error — \(error)")
             throw errorMapper.map(error)
         }
     }
 
     func update(transactionID: UUID, draft: TransactionDraft) async throws -> Transaction {
+        Logger.core.debug("transactions.update: id=\(transactionID)")
         let transactionUpdate = try makeUpdate(from: draft)
 
         do {
@@ -114,17 +113,20 @@ nonisolated struct LiveTransactionsRepository: TransactionsRepository {
                 apiConfiguration: client.apiConfiguration()
             )
         } catch {
+            Logger.core.error("transactions.update: error — \(error)")
             throw errorMapper.map(error)
         }
     }
 
     func delete(transactionID: UUID) async throws {
+        Logger.core.debug("transactions.delete: id=\(transactionID)")
         do {
             try await TransactionsAPI.deleteTransaction(
                 transactionId: transactionID,
                 apiConfiguration: client.apiConfiguration()
             )
         } catch {
+            Logger.core.error("transactions.delete: error — \(error)")
             throw errorMapper.map(error)
         }
     }
@@ -133,6 +135,52 @@ nonisolated struct LiveTransactionsRepository: TransactionsRepository {
         var invalidated = query
         invalidated.page = 0
         return invalidated
+    }
+
+    private func listTransactions(query: TransactionListQuery) async throws(ErrorResponse) -> PaginatedTransactions {
+        let configuration = client.apiConfiguration()
+        let path = "/v1/transactions"
+        let urlString = buildTransactionsListURL(path: path, query: query, basePath: configuration.basePath)
+
+        let requestBuilderType: RequestBuilder<PaginatedTransactions>.Type = configuration.requestBuilderFactory.getBuilder()
+        let requestBuilder = requestBuilderType.init(
+            method: "GET",
+            URLString: urlString,
+            parameters: nil,
+            headers: [:],
+            requiresAuthentication: true,
+            apiConfiguration: configuration
+        )
+
+        return try await requestBuilder.execute().body
+    }
+
+    private func buildTransactionsListURL(path: String, query: TransactionListQuery, basePath: String) -> String {
+        let rawURL = basePath + path
+        guard var components = URLComponents(string: rawURL) else {
+            return rawURL
+        }
+
+        components.queryItems = APIHelper.mapValuesToQueryItems([
+            "page": query.page,
+            "size": query.size,
+            "categoryId": query.categoryId,
+            "start": query.start.map(formatLocalDate),
+            "end": query.end.map(formatLocalDate),
+            "type": query.type?.rawValue,
+            "sort": query.sort.rawValue,
+        ])
+
+        return components.string ?? rawURL
+    }
+
+    private func formatLocalDate(_ date: Date) -> String {
+        let calendar = Calendar.current
+        let components = calendar.dateComponents([.year, .month, .day], from: date)
+        let year = components.year ?? 0
+        let month = components.month ?? 1
+        let day = components.day ?? 1
+        return String(format: "%04d-%02d-%02d", year, month, day)
     }
 
     private func makeWrite(from draft: TransactionDraft) throws -> TransactionWrite {

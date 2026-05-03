@@ -1,5 +1,6 @@
 import BudgetBuddyContracts
 import Foundation
+import OSLog
 
 nonisolated struct DashboardSummary: Sendable {
     struct CategoryBreakdown: Sendable, Identifiable {
@@ -45,6 +46,7 @@ nonisolated struct LiveDashboardRepository: DashboardRepository {
     }
 
     func fetchSummary(year: Int, month: Int) async throws -> DashboardSummary {
+        Logger.core.debug("dashboard.fetchSummary: year=\(year) month=\(month)")
         let calendar = Calendar.current
         guard
             let start = calendar.date(from: DateComponents(year: year, month: month, day: 1)),
@@ -55,9 +57,12 @@ nonisolated struct LiveDashboardRepository: DashboardRepository {
 
         async let transactions = fetchAllTransactions(start: start, end: end)
         async let categories = categoriesRepository.fetchAll()
+        let resolvedTransactions = try await transactions
+        let resolvedCategories = try await categories
+        Logger.core.debug("dashboard.fetchSummary: \(resolvedTransactions.count) transactions, \(resolvedCategories.count) categories")
         return buildSummary(
-            transactions: try await transactions,
-            categories: try await categories,
+            transactions: resolvedTransactions,
+            categories: resolvedCategories,
             month: DateComponents(year: year, month: month)
         )
     }
@@ -67,6 +72,7 @@ nonisolated struct LiveDashboardRepository: DashboardRepository {
         var page = 0
 
         while true {
+            Logger.core.debug("dashboard.fetchAllTransactions: page=\(page), fetched \(all.count) so far")
             let result = try await transactionsRepository.list(query: TransactionListQuery(
                 page: page,
                 size: 200,

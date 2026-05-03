@@ -1,5 +1,6 @@
 import BudgetBuddyContracts
 import Foundation
+import OSLog
 
 nonisolated protocol CategoriesRepository: Sendable {
     func fetchFirstPage() async throws -> PaginatedCategories
@@ -25,14 +26,17 @@ nonisolated struct LiveCategoriesRepository: CategoriesRepository {
     }
 
     func fetchPage(_ page: Int) async throws -> PaginatedCategories {
+        Logger.core.debug("categories.fetchPage: page=\(page)")
         do {
             return try await CategoriesAPI.listCategories(page: page, size: 20, apiConfiguration: client.apiConfiguration())
         } catch {
+            Logger.core.error("categories.fetchPage: error — \(error)")
             throw errorMapper.map(error)
         }
     }
 
     func fetchAll() async throws -> [BudgetBuddyContracts.Category] {
+        Logger.core.debug("categories.fetchAll: starting")
         do {
             var page = 0
             var allItems: [BudgetBuddyContracts.Category] = []
@@ -46,12 +50,14 @@ nonisolated struct LiveCategoriesRepository: CategoriesRepository {
                 allItems.append(contentsOf: response.items)
 
                 if Int64(allItems.count) >= response.meta.total || response.items.isEmpty {
+                    Logger.core.debug("categories.fetchAll: fetched \(allItems.count) items")
                     return allItems
                 }
 
                 page += 1
             }
         } catch {
+            Logger.core.error("categories.fetchAll: error — \(error)")
             throw errorMapper.map(error)
         }
     }
@@ -65,17 +71,20 @@ nonisolated struct LiveCategoriesRepository: CategoriesRepository {
     }
 
     func create(name: String) async throws -> BudgetBuddyContracts.Category {
+        Logger.core.debug("categories.create: name=\(name)")
         do {
             return try await CategoriesAPI.createCategory(
                 categoryWrite: CategoryWrite(name: name),
                 apiConfiguration: client.apiConfiguration()
             )
         } catch {
+            Logger.core.error("categories.create: error — \(error)")
             throw errorMapper.map(error)
         }
     }
 
     func update(categoryId: UUID, name: String) async throws -> BudgetBuddyContracts.Category {
+        Logger.core.debug("categories.update: id=\(categoryId)")
         do {
             return try await CategoriesAPI.replaceCategory(
                 categoryId: categoryId,
@@ -83,14 +92,17 @@ nonisolated struct LiveCategoriesRepository: CategoriesRepository {
                 apiConfiguration: client.apiConfiguration()
             )
         } catch {
+            Logger.core.error("categories.update: error — \(error)")
             throw errorMapper.map(error)
         }
     }
 
     func delete(categoryId: UUID) async throws {
+        Logger.core.debug("categories.delete: id=\(categoryId)")
         do {
             try await CategoriesAPI.deleteCategory(categoryId: categoryId, apiConfiguration: client.apiConfiguration())
         } catch {
+            Logger.core.error("categories.delete: error — \(error)")
             throw errorMapper.map(error)
         }
     }

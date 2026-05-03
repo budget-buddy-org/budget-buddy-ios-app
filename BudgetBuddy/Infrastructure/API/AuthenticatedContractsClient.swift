@@ -1,5 +1,6 @@
 import BudgetBuddyContracts
 import Foundation
+import OSLog
 
 nonisolated protocol AuthenticatedContractsClient: Sendable {
     func apiConfiguration() -> BudgetBuddyContractsAPIConfiguration
@@ -34,6 +35,7 @@ nonisolated final class BudgetBuddyAPIInterceptor: OpenAPIInterceptor, @unchecke
         completion: @Sendable @escaping (Result<URLRequest, Error>) -> Void
     ) {
         guard requestBuilder.requiresAuthentication else {
+            Logger.core.debug("interceptor: request does not require auth, skipping")
             completion(.success(urlRequest))
             return
         }
@@ -44,9 +46,11 @@ nonisolated final class BudgetBuddyAPIInterceptor: OpenAPIInterceptor, @unchecke
                 var request = urlRequest
                 if let token {
                     request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+                    Logger.core.debug("interceptor: injected bearer token")
                 }
                 completion(.success(request))
             } catch {
+                Logger.core.error("interceptor: failed to get token — \(error)")
                 completion(.failure(error))
             }
         }
@@ -65,12 +69,15 @@ nonisolated final class BudgetBuddyAPIInterceptor: OpenAPIInterceptor, @unchecke
               let response = response as? HTTPURLResponse,
               response.statusCode == 401
         else {
+            Logger.core.debug("interceptor: retry not needed")
             completion(.dontRetry)
             return
         }
 
+        Logger.core.info("interceptor: 401 received, attempting token refresh")
         Task {
             let refreshed = await authCoordinator.handleUnauthorizedResponse()
+            Logger.core.debug("interceptor: retry=\(refreshed)")
             completion(refreshed ? .retry : .dontRetry)
         }
     }

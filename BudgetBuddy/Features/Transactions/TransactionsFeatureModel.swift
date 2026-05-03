@@ -2,6 +2,7 @@ import BudgetBuddyContracts
 import FactoryKit
 import Foundation
 import Observation
+import OSLog
 
 @MainActor
 @Observable
@@ -109,18 +110,24 @@ final class TransactionsFeatureModel {
     private var endDate: Date? { activeFilters.end }
 
     func loadIfNeeded() async {
-        guard viewState == .idle else { return }
+        guard viewState == .idle else {
+            Logger.UI.debug("transactions: loadIfNeeded skipped, state=\(String(describing: self.viewState))")
+            return
+        }
         await loadCategoriesIfNeeded()
         await reload()
     }
 
     func reload() async {
+        Logger.UI.debug("transactions: reload page=0")
         viewState = .loading
         do {
             let page = try await transactionsRepository.list(query: currentQuery(page: 0))
             applyReload(page)
             didVerifyAuthenticatedListCall = true
+            Logger.UI.debug("transactions: loaded \(page.items.count) items")
         } catch {
+            Logger.UI.error("transactions: reload error — \(error)")
             transactions.removeAll()
             pageMeta = nil
             viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
@@ -142,10 +149,12 @@ final class TransactionsFeatureModel {
 
         do {
             let nextPage = pageMeta.page + 1
+            Logger.UI.debug("transactions: loadMore page=\(nextPage)")
             let page = try await transactionsRepository.list(query: currentQuery(page: nextPage))
             transactions.append(contentsOf: page.items)
             self.pageMeta = page.meta
         } catch {
+            Logger.UI.error("transactions: loadMore error — \(error)")
             if case .loaded = viewState {
                 viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
             }
@@ -158,6 +167,7 @@ final class TransactionsFeatureModel {
     }
 
     func applyFilters() async {
+        Logger.UI.debug("transactions: applyFilters")
         activeFilters = draftFilters
         presentedSheet = nil
         await reload()
@@ -216,6 +226,7 @@ final class TransactionsFeatureModel {
         guard let transactionID = deleteConfirmationID else { return }
         deleteConfirmationID = nil
 
+        Logger.UI.debug("transactions: confirmDelete id=\(transactionID)")
         let snapshot = transactions
         transactions.removeAll { $0.id == transactionID }
         if transactions.isEmpty {
@@ -226,6 +237,7 @@ final class TransactionsFeatureModel {
             try await transactionsRepository.delete(transactionID: transactionID)
             await reloadAfterMutation()
         } catch {
+            Logger.UI.error("transactions: delete error — \(error)")
             transactions = snapshot
             viewState = snapshot.isEmpty ? .empty : .loaded
             editorErrorMessage = error.localizedDescription
@@ -240,13 +252,17 @@ final class TransactionsFeatureModel {
         do {
             switch editorMode {
             case .create:
+                Logger.UI.debug("transactions: saveEditor create")
                 _ = try await transactionsRepository.create(draft: editorDraft)
             case .edit(let transactionID):
+                Logger.UI.debug("transactions: saveEditor edit id=\(transactionID)")
                 _ = try await transactionsRepository.update(transactionID: transactionID, draft: editorDraft)
             }
+            Logger.UI.info("transactions: saved successfully")
             presentedSheet = nil
             await reloadAfterMutation()
         } catch {
+            Logger.UI.error("transactions: save error — \(error)")
             editorErrorMessage = error.localizedDescription
         }
     }
