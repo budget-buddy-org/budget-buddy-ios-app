@@ -95,12 +95,13 @@ final class RootCoordinator {
         }
 
         connectivityMonitor.startMonitoring()
-        dependencies = await bootstrapper.bootstrap()
-        if let dependencies {
+        do {
+            let dependencies = try await bootstrapper.bootstrap()
+            self.dependencies = dependencies
             sessionState = mapSessionState(dependencies.initialAuthState)
             bootstrapPhase = .ready
-        } else {
-            bootstrapPhase = .failed("Bootstrap failed.")
+        } catch {
+            bootstrapPhase = .failed(error.localizedDescription)
         }
     }
 

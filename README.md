@@ -57,12 +57,19 @@ BudgetBuddy/
 
 ## Running locally
 
-1. Ensure the Budget Buddy API server is running (see [`budget-buddy-contracts`](../budget-buddy-contracts)).
-2. Open `BudgetBuddy.xcodeproj` in Xcode 16+.
-3. Select the `BudgetBuddy` scheme and a simulator or device.
-4. Build and run (`⌘R`).
+1. Start the local deployment stack from [`budget-buddy-deployment`](../budget-buddy-deployment):
+   `docker compose -f docker-compose.yml -f docker-compose.local.yml up -d`
+2. Copy `Config/Development.sample.xcconfig` to `Config/Development.local.xcconfig`.
+3. Fill in at minimum:
+   - `BUDGET_BUDDY_API_BASE_URL = http://localhost`
+   - `BUDGET_BUDDY_OIDC_ISSUER = http://localhost:8085`
+   - `BUDGET_BUDDY_OIDC_CLIENT_ID = <native-zitadel-client-id>`
+4. Register the native redirect URI `budgetbuddy://auth/callback` on the Zitadel native client.
+5. Open `BudgetBuddy.xcodeproj` in Xcode 16+.
+6. Select the `BudgetBuddy` scheme and a simulator or device.
+7. Build and run (`⌘R`).
 
-Runtime config (API base URL, OIDC issuer) is read from `BudgetBuddy-Config.plist` bundled with the target. If the file is absent the app falls back to `http://localhost:8080`.
+Runtime config is read from bundle values populated by the app target xcconfig chain. If required API or OIDC values are missing, the app fails bootstrap with a configuration error instead of silently falling back to obsolete localhost defaults.
 
 ---
 

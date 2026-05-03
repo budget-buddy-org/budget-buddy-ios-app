@@ -34,3 +34,13 @@ BudgetBuddyApp
 ## Cross-feature navigation
 
 `RootCoordinator.showTransactions(with:)` stores a `TransactionsFeatureModel.Filters` value and switches `selectedSection` to `.transactions`. `TransactionsRootView` calls `coordinator.consumePendingTransactionsFilters()` on appear to pick up pre-applied filters (used by the dashboard drill-down).
+
+## Local native config
+
+The app does not ship live localhost defaults. Create `Config/Development.local.xcconfig` from `Config/Development.sample.xcconfig` and provide:
+
+- `API_BASE_URL = http://localhost`
+- `OIDC_ISSUER = http://localhost:8085`
+- `OIDC_CLIENT_ID = <native-zitadel-client-id>`
+
+`CALLBACK_SCHEME` defaults to `budgetbuddy`, and the app expects the native redirect URI `budgetbuddy://auth/callback` to be registered on the OIDC client.

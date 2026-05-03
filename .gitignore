@@ -49,4 +49,5 @@ Package.resolved
 .DS_Store
 Secrets.xcconfig
 Secrets prod.xcconfig
+Config/Development.local.xcconfig
 settings.local.json

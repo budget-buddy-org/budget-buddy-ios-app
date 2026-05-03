@@ -8,7 +8,7 @@ Cross-cutting services that underpin all features. Each subdirectory is self-con
 |-----------|---------|
 | [`API/`](API/README.md) | Authenticated HTTP client, `AppError` enum, `ErrorMapper` |
 | [`Auth/`](Auth/README.md) | OIDC sign-in/sign-out, token persistence, session restoration |
-| [`Config/`](Config/) | Reads API base URL and OIDC settings from the app bundle |
+| [`Config/`](Config/README.md) | Reads API base URL and OIDC settings from the app bundle / xcconfig-backed Info.plist |
 | [`Connectivity/`](Connectivity/) | `NWPathMonitor`-based online/offline detection |
 | [`Preferences/`](Preferences/) | `UserDefaults`-backed storage for user preferences (theme) |
 | [`Repositories/`](Repositories/README.md) | Data access layer — wraps generated API contracts into typed domain calls |

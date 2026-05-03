@@ -5,10 +5,13 @@ nonisolated protocol ConfigService: Sendable {
 }
 
 nonisolated enum ConfigServiceError: LocalizedError, Sendable {
+    case missingValue(key: String)
     case invalidValue(key: String)
 
     var errorDescription: String? {
         switch self {
+        case .missingValue(let key):
+            "Missing required configuration value for \(key)."
         case .invalidValue(let key):
             "Invalid configuration value for \(key)."
         }
@@ -21,25 +24,27 @@ nonisolated struct BundleConfigService: ConfigService {
         let environment = ProcessInfo.processInfo.environment
 
         let apiBaseURL = try urlValue(
-            environment["BUDGET_BUDDY_API_BASE_URL"] ?? bundle.object(forInfoDictionaryKey: "BUDGET_BUDDY_API_BASE_URL") as? String,
-            key: "BUDGET_BUDDY_API_BASE_URL",
-            fallback: "http://localhost:8080"
+            environment["API_BASE_URL"] ?? bundle.object(forInfoDictionaryKey: "API_BASE_URL") as? String,
+            key: "API_BASE_URL"
         )
+        
         let oidcIssuer = try urlValue(
-            environment["BUDGET_BUDDY_OIDC_ISSUER"] ?? bundle.object(forInfoDictionaryKey: "BUDGET_BUDDY_OIDC_ISSUER") as? String,
-            key: "BUDGET_BUDDY_OIDC_ISSUER",
-            fallback: "http://localhost:8080/realms/budget-buddy"
+            environment["OIDC_ISSUER"] ?? bundle.object(forInfoDictionaryKey: "OIDC_ISSUER") as? String,
+            key: "OIDC_ISSUER"
         )
-        let clientID = stringValue(
-            environment["BUDGET_BUDDY_OIDC_CLIENT_ID"] ?? bundle.object(forInfoDictionaryKey: "BUDGET_BUDDY_OIDC_CLIENT_ID") as? String,
-            fallback: "budget-buddy-native"
+        
+        let clientID = try requiredStringValue(
+            environment["OIDC_CLIENT_ID"] ?? bundle.object(forInfoDictionaryKey: "OIDC_CLIENT_ID") as? String,
+            key: "OIDC_CLIENT_ID"
         )
+        
         let scopes = stringValue(
-            environment["BUDGET_BUDDY_OIDC_SCOPES"] ?? bundle.object(forInfoDictionaryKey: "BUDGET_BUDDY_OIDC_SCOPES") as? String,
+            environment["OIDC_SCOPES"] ?? bundle.object(forInfoDictionaryKey: "OIDC_SCOPES") as? String,
             fallback: "openid profile email offline_access"
         )
+        
         let callbackScheme = stringValue(
-            environment["BUDGET_BUDDY_CALLBACK_SCHEME"] ?? bundle.object(forInfoDictionaryKey: "BUDGET_BUDDY_CALLBACK_SCHEME") as? String,
+            environment["CALLBACK_SCHEME"] ?? bundle.object(forInfoDictionaryKey: "CALLBACK_SCHEME") as? String,
             fallback: "budgetbuddy"
         )
 
@@ -59,8 +64,15 @@ nonisolated struct BundleConfigService: ConfigService {
         return trimmed
     }
 
-    private nonisolated func urlValue(_ value: String?, key: String, fallback: String) throws -> URL {
-        let rawValue = stringValue(value, fallback: fallback)
+    private nonisolated func requiredStringValue(_ value: String?, key: String) throws -> String {
+        guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+            throw ConfigServiceError.missingValue(key: key)
+        }
+        return trimmed
+    }
+
+    private nonisolated func urlValue(_ value: String?, key: String) throws -> URL {
+        let rawValue = try requiredStringValue(value, key: key)
         guard let url = URL(string: rawValue) else {
             throw ConfigServiceError.invalidValue(key: key)
         }

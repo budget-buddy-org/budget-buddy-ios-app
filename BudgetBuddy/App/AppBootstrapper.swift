@@ -2,12 +2,12 @@ import Foundation
 import FactoryKit
 
 protocol AppBootstrapping: Sendable {
-    func bootstrap() async -> AppDependencies
+    func bootstrap() async throws -> AppDependencies
 }
 
 struct AppBootstrapper: AppBootstrapping {
-    func bootstrap() async -> AppDependencies {
-        let config = Container.shared.appRuntimeConfig()
+    func bootstrap() async throws -> AppDependencies {
+        let config = try Container.shared.configService().load()
         let authCoordinator = Container.shared.authCoordinator()
 
         await authCoordinator.configure(with: config)

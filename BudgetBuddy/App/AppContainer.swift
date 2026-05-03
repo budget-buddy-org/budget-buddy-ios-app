@@ -19,13 +19,7 @@ extension Container {
             do {
                 return try self.configService().load()
             } catch {
-                return AppRuntimeConfig(
-                    apiBaseURL: URL(string: "http://localhost:8080")!,
-                    oidcIssuer: URL(string: "http://localhost:8080/realms/budget-buddy")!,
-                    oidcClientID: "budget-buddy-native",
-                    oidcScopes: "openid profile email offline_access",
-                    callbackScheme: "budgetbuddy"
-                )
+                return .placeholder
             }
         }
         .singleton
