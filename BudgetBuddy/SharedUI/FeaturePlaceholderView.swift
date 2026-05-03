@@ -33,3 +33,13 @@ struct FeaturePlaceholderView<Actions: View>: View {
         .navigationTitle(title)
     }
 }
+
+#Preview("Without Actions") {
+    FeaturePlaceholderView(title: "Coming Soon", message: "This feature is not yet available.")
+}
+
+#Preview("With Actions") {
+    FeaturePlaceholderView(title: "Error", message: "Something went wrong.") {
+        Button("Retry") {}
+    }
+}

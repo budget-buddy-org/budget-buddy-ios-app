@@ -168,3 +168,7 @@ private struct CategoryRow: View {
         }
     }
 }
+
+#Preview {
+    NavigationStack { CategoriesRootView() }
+}

@@ -96,3 +96,8 @@ struct AppShellView: View {
     }
 #endif
 }
+
+#Preview {
+    AppShellView()
+        .environment(RootCoordinator())
+}

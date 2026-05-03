@@ -121,3 +121,7 @@ struct TransactionFiltersView: View {
         )
     }
 }
+
+#Preview {
+    TransactionFiltersView(model: TransactionsFeatureModel())
+}

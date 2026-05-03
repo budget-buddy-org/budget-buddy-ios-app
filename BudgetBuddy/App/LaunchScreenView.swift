@@ -13,3 +13,7 @@ struct LaunchScreenView: View {
         .padding(24)
     }
 }
+
+#Preview {
+    LaunchScreenView()
+}

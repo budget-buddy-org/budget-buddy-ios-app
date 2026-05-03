@@ -293,3 +293,8 @@ private struct CategoryBreakdownRow: View {
         return formatter.string(from: NSNumber(value: value)) ?? "\(value)"
     }
 }
+
+#Preview {
+    NavigationStack { DashboardRootView() }
+        .environment(RootCoordinator())
+}

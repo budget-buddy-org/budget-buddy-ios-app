@@ -238,3 +238,8 @@ private struct TransactionRow: View {
         return transaction.type == .expense ? "Expense" : "Income"
     }
 }
+
+#Preview {
+    NavigationStack { TransactionsRootView() }
+        .environment(RootCoordinator())
+}

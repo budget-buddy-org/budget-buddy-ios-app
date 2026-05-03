@@ -76,3 +76,8 @@ private final class SettingsFeatureModel {
         buildNumber = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
     }
 }
+
+#Preview {
+    NavigationStack { SettingsRootView() }
+        .environment(RootCoordinator())
+}

@@ -151,3 +151,7 @@ struct TransactionEditorView: View {
         )
     }
 }
+
+#Preview {
+    TransactionEditorView(model: TransactionsFeatureModel())
+}

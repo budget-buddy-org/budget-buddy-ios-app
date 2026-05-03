@@ -71,3 +71,7 @@ struct CategoryEditorView: View {
         )
     }
 }
+
+#Preview {
+    CategoryEditorView(model: CategoriesFeatureModel())
+}

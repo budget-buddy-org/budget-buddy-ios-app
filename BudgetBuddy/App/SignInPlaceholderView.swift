@@ -60,3 +60,8 @@ struct SignInPlaceholderView: View {
         }
     }
 }
+
+#Preview("Sign In") {
+    SignInPlaceholderView()
+        .environment(RootCoordinator())
+}
