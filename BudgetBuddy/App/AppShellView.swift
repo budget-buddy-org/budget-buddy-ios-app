@@ -49,11 +49,13 @@ struct AppShellView: View {
     private var compactShell: some View {
         TabView(selection: selectedSectionBinding) {
             ForEach(RootCoordinator.AppSection.allCases) { section in
-                AppSectionView(section: section)
-                    .tabItem {
-                        Label(section.title, systemImage: section.systemImage)
-                    }
-                    .tag(section)
+                NavigationStack {
+                    AppSectionView(section: section)
+                }
+                .tabItem {
+                    Label(section.title, systemImage: section.systemImage)
+                }
+                .tag(section)
             }
         }
     }
