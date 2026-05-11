@@ -58,6 +58,10 @@ actor OIDCAuthCoordinator: AuthCoordinator {
     }
 
     func configure(with config: AppRuntimeConfig) async {
+        if let runtimeConfig,
+           runtimeConfig.oidcIssuer != config.oidcIssuer || runtimeConfig.oidcClientID != config.oidcClientID {
+            discoveryDocument = nil
+        }
         runtimeConfig = config
     }
 

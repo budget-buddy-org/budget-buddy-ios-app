@@ -7,7 +7,7 @@ protocol AppBootstrapping: Sendable {
 
 struct AppBootstrapper: AppBootstrapping {
     func bootstrap() async throws -> AppDependencies {
-        let config = try Container.shared.configService().load()
+        let config = try Container.shared.runtimeEnvironmentStore().load()
         let authCoordinator = Container.shared.authCoordinator()
 
         await authCoordinator.configure(with: config)

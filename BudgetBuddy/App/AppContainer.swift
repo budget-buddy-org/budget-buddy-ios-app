@@ -6,6 +6,16 @@ extension Container {
         self { BundleConfigService() as ConfigService }.singleton
     }
 
+    var runtimeEnvironmentStore: Factory<RuntimeEnvironmentStore> {
+        self {
+            UserDefaultsRuntimeEnvironmentStore(
+                defaults: .standard,
+                configService: self.configService()
+            ) as RuntimeEnvironmentStore
+        }
+        .singleton
+    }
+
     var tokenStore: Factory<TokenStore> {
         self { KeychainTokenStore() as TokenStore }.singleton
     }
@@ -17,7 +27,7 @@ extension Container {
     var appRuntimeConfig: Factory<AppRuntimeConfig> {
         self {
             do {
-                return try self.configService().load()
+                return try self.runtimeEnvironmentStore().load()
             } catch {
                 return .placeholder
             }
@@ -29,7 +39,7 @@ extension Container {
         self {
             LiveAuthenticatedContractsClient(
                 authCoordinator: self.authCoordinator(),
-                runtimeConfig: self.appRuntimeConfig()
+                runtimeConfigProvider: { self.appRuntimeConfig() }
             ) as AuthenticatedContractsClient
         }
         .singleton

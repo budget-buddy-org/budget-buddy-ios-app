@@ -44,3 +44,5 @@ The app does not ship live localhost defaults. Create `Config/Development.local.
 - `OIDC_CLIENT_ID = <native-zitadel-client-id>`
 
 `CALLBACK_SCHEME` defaults to `budgetbuddy`, and the app expects the native redirect URI `budgetbuddy://auth/callback` to be registered on the OIDC client.
+
+At runtime, users can override only `API_BASE_URL` and `OIDC_ISSUER` from the signed-out screen or Settings. Those overrides are stored in `UserDefaults`, applied immediately, and force a sign-out so the next session uses the selected environment.

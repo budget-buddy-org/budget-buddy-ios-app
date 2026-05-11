@@ -29,6 +29,11 @@ struct SettingsRootView: View {
                 }
             }
 
+            RuntimeEnvironmentEditorView(
+                applyButtonTitle: "Apply and Sign Out",
+                applyDescription: "Switch the API and OIDC issuer at runtime. Saving changes signs out the current session immediately."
+            )
+
             Section("About") {
                 LabeledContent("Version", value: model.appVersion)
                 LabeledContent("Build", value: model.buildNumber)

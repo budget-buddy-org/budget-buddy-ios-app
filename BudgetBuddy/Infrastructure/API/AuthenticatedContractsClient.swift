@@ -7,17 +7,23 @@ nonisolated protocol AuthenticatedContractsClient: Sendable {
 }
 
 nonisolated final class LiveAuthenticatedContractsClient: AuthenticatedContractsClient, @unchecked Sendable {
-    private let configuration: BudgetBuddyContractsAPIConfiguration
+    private let authCoordinator: AuthCoordinator
+    private let runtimeConfigProvider: @Sendable () -> AppRuntimeConfig
 
-    init(authCoordinator: AuthCoordinator, runtimeConfig: AppRuntimeConfig) {
-        self.configuration = BudgetBuddyContractsAPIConfiguration(
-            basePath: runtimeConfig.apiBaseURL.absoluteString,
-            interceptor: BudgetBuddyAPIInterceptor(authCoordinator: authCoordinator)
-        )
+    init(
+        authCoordinator: AuthCoordinator,
+        runtimeConfigProvider: @escaping @Sendable () -> AppRuntimeConfig
+    ) {
+        self.authCoordinator = authCoordinator
+        self.runtimeConfigProvider = runtimeConfigProvider
     }
 
     func apiConfiguration() -> BudgetBuddyContractsAPIConfiguration {
-        configuration
+        let runtimeConfig = runtimeConfigProvider()
+        return BudgetBuddyContractsAPIConfiguration(
+            basePath: runtimeConfig.apiBaseURL.absoluteString,
+            interceptor: BudgetBuddyAPIInterceptor(authCoordinator: authCoordinator)
+        )
     }
 }
 

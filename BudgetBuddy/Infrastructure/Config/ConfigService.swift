@@ -18,6 +18,30 @@ nonisolated enum ConfigServiceError: LocalizedError, Sendable {
     }
 }
 
+nonisolated extension ConfigService {
+    func urlValue(_ value: String?, key: String) throws -> URL {
+        let rawValue = try requiredStringValue(value, key: key)
+        guard let url = URL(string: rawValue) else {
+            throw ConfigServiceError.invalidValue(key: key)
+        }
+        return url
+    }
+
+    func requiredStringValue(_ value: String?, key: String) throws -> String {
+        guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+            throw ConfigServiceError.missingValue(key: key)
+        }
+        return trimmed
+    }
+
+    func stringValue(_ value: String?, fallback: String) -> String {
+        guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+            return fallback
+        }
+        return trimmed
+    }
+}
+
 nonisolated struct BundleConfigService: ConfigService {
     func load() throws -> AppRuntimeConfig {
         let bundle = Bundle.main
@@ -56,27 +80,4 @@ nonisolated struct BundleConfigService: ConfigService {
             callbackScheme: callbackScheme
         )
     }
-
-    private nonisolated func stringValue(_ value: String?, fallback: String) -> String {
-        guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
-            return fallback
-        }
-        return trimmed
-    }
-
-    private nonisolated func requiredStringValue(_ value: String?, key: String) throws -> String {
-        guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
-            throw ConfigServiceError.missingValue(key: key)
-        }
-        return trimmed
-    }
-
-    private nonisolated func urlValue(_ value: String?, key: String) throws -> URL {
-        let rawValue = try requiredStringValue(value, key: key)
-        guard let url = URL(string: rawValue) else {
-            throw ConfigServiceError.invalidValue(key: key)
-        }
-        return url
-    }
-
 }

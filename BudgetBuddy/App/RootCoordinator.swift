@@ -57,6 +57,7 @@ final class RootCoordinator {
 
     private let bootstrapper: any AppBootstrapping
     private let authCoordinator: AuthCoordinator
+    private let runtimeEnvironmentStore: RuntimeEnvironmentStore
     private let categoriesRepository: CategoriesRepository
     private let transactionsRepository: TransactionsRepository
     let connectivityMonitor: ConnectivityMonitor
@@ -77,14 +78,16 @@ final class RootCoordinator {
     }
 
     init(
-        bootstrapper: AppBootstrapper? = nil,
+        bootstrapper: (any AppBootstrapping)? = nil,
         authCoordinator: AuthCoordinator? = nil,
+        runtimeEnvironmentStore: RuntimeEnvironmentStore? = nil,
         categoriesRepository: CategoriesRepository? = nil,
         transactionsRepository: TransactionsRepository? = nil,
         connectivityMonitor: ConnectivityMonitor? = nil
     ) {
         self.bootstrapper = bootstrapper ?? AppBootstrapper()
         self.authCoordinator = authCoordinator ?? Container.shared.authCoordinator()
+        self.runtimeEnvironmentStore = runtimeEnvironmentStore ?? Container.shared.runtimeEnvironmentStore()
         self.categoriesRepository = categoriesRepository ?? Container.shared.categoriesRepository()
         self.transactionsRepository = transactionsRepository ?? Container.shared.transactionsRepository()
         self.connectivityMonitor = connectivityMonitor ?? Container.shared.connectivityMonitor()
@@ -125,10 +128,19 @@ final class RootCoordinator {
 
     func signOut() async {
         await authCoordinator.signOut()
+        resetSignedInState()
         sessionState = .signedOut
-        categoriesDiagnostics = .idle
-        transactionsDiagnostics = .idle
         Logger.core.info("rootCoordinator: signOut")
+    }
+
+    func applyRuntimeEnvironmentOverrides(apiBaseURL: String, oidcIssuer: String) async throws {
+        try runtimeEnvironmentStore.setOverrides(apiBaseURL: apiBaseURL, oidcIssuer: oidcIssuer)
+        try await reloadRuntimeEnvironment(signOut: true)
+    }
+
+    func resetRuntimeEnvironmentOverrides() async throws {
+        runtimeEnvironmentStore.clearOverrides()
+        try await reloadRuntimeEnvironment(signOut: true)
     }
 
     func runDiagnostics() async {
@@ -173,5 +185,28 @@ final class RootCoordinator {
         case .sessionExpired:
             .sessionExpired
         }
+    }
+
+    private func reloadRuntimeEnvironment(signOut: Bool) async throws {
+        let config = try runtimeEnvironmentStore.load()
+        Container.shared.appRuntimeConfig.register { config }
+        await authCoordinator.configure(with: config)
+
+        if signOut {
+            await authCoordinator.signOut()
+            resetSignedInState()
+            sessionState = .signedOut
+        } else {
+            sessionState = mapSessionState(await authCoordinator.state)
+        }
+
+        let authState: AuthState = signOut ? .signedOut : await authCoordinator.state
+        dependencies = AppDependencies.bootstrap(config: config, initialAuthState: authState)
+    }
+
+    private func resetSignedInState() {
+        categoriesDiagnostics = .idle
+        transactionsDiagnostics = .idle
+        pendingTransactionsFilters = nil
     }
 }

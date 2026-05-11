@@ -4,34 +4,44 @@ struct SignInPlaceholderView: View {
     @Environment(RootCoordinator.self) private var coordinator
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text("Budget Buddy")
-                .font(.largeTitle.weight(.semibold))
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 20) {
+                    Text("Budget Buddy")
+                        .font(.largeTitle.weight(.semibold))
 
-            Text(statusMessage)
-                .font(.body)
-                .foregroundStyle(.secondary)
+                    Text(statusMessage)
+                        .font(.body)
+                        .foregroundStyle(.secondary)
 
-            if let dependencies = coordinator.dependencies {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label(dependencies.runtimeConfig.apiBaseURL.absoluteString, systemImage: "network")
-                    Label(dependencies.runtimeConfig.oidcIssuer.absoluteString, systemImage: "lock.shield")
-                    Label(dependencies.runtimeConfig.oidcClientID, systemImage: "person.text.rectangle")
+                    if let dependencies = coordinator.dependencies {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label(dependencies.runtimeConfig.apiBaseURL.absoluteString, systemImage: "network")
+                            Label(dependencies.runtimeConfig.oidcIssuer.absoluteString, systemImage: "lock.shield")
+                            Label(dependencies.runtimeConfig.oidcClientID, systemImage: "person.text.rectangle")
+                        }
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    }
+
+                    Button(buttonTitle) {
+                        Task {
+                            await coordinator.signIn()
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
                 }
-                .font(.callout)
-                .foregroundStyle(.secondary)
             }
+            .listRowInsets(EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16))
 
-            Button(buttonTitle) {
-                Task {
-                    await coordinator.signIn()
-                }
-            }
-            .buttonStyle(.borderedProminent)
+            RuntimeEnvironmentEditorView(
+                applyButtonTitle: "Apply Server URLs",
+                applyDescription: "Enter full URLs for the API and OIDC issuer. Applying changes resets any current session."
+            )
         }
-        .frame(maxWidth: 480, alignment: .leading)
+        .listStyle(.insetGrouped)
+        .frame(maxWidth: 520, alignment: .leading)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(24)
     }
 
     private var statusMessage: String {
