@@ -19,7 +19,7 @@ struct RootView: View {
                 switch coordinator.sessionState {
                 case .signedOut, .signingIn, .sessionExpired:
                     SignInPlaceholderView()
-                case .authenticated:
+                case .authenticated, .demo:
                     AppShellView()
                 }
             }

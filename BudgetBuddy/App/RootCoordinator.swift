@@ -18,6 +18,7 @@ final class RootCoordinator {
         case signingIn
         case authenticated
         case sessionExpired
+        case demo
     }
 
     enum AppSection: String, CaseIterable, Identifiable {
@@ -203,6 +204,24 @@ final class RootCoordinator {
         let authState: AuthState = signOut ? .signedOut : await authCoordinator.state
         dependencies = AppDependencies.bootstrap(config: config, initialAuthState: authState)
     }
+
+    #if DEBUG
+    func enterDemo() {
+        Container.registerMocks()
+        sessionState = .demo
+        Logger.core.info("rootCoordinator: entered demo mode")
+    }
+
+    func exitDemo() {
+        Container.shared.categoriesRepository.reset()
+        Container.shared.transactionsRepository.reset()
+        Container.shared.dashboardRepository.reset()
+        Container.shared.connectivityMonitor.reset()
+        resetSignedInState()
+        sessionState = .signedOut
+        Logger.core.info("rootCoordinator: exited demo mode")
+    }
+    #endif
 
     private func resetSignedInState() {
         categoriesDiagnostics = .idle

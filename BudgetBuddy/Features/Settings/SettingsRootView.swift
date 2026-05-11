@@ -8,6 +8,24 @@ struct SettingsRootView: View {
     var body: some View {
         @Bindable var model = model
         return List {
+            if coordinator.sessionState == .demo {
+                Section {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Label("Demo Mode Active", systemImage: "play.rectangle.fill")
+                            .font(.headline)
+                            .foregroundStyle(.orange)
+                        Text("You're exploring BudgetBuddy with sample data. No real account is connected.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Button("Sign In to Get Started") {
+                            coordinator.exitDemo()
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    .padding(.vertical, 8)
+                }
+            }
+
             Section("Appearance") {
                 Picker("Theme", selection: $model.colorSchemePreference) {
                     ForEach(ColorSchemePreference.allCases, id: \.self) { pref in
@@ -29,10 +47,12 @@ struct SettingsRootView: View {
                 }
             }
 
-            RuntimeEnvironmentEditorView(
-                applyButtonTitle: "Apply and Sign Out",
-                applyDescription: "Switch the API and OIDC issuer at runtime. Saving changes signs out the current session immediately."
-            )
+            if coordinator.sessionState != .demo {
+                RuntimeEnvironmentEditorView(
+                    applyButtonTitle: "Apply and Sign Out",
+                    applyDescription: "Switch the API and OIDC issuer at runtime. Saving changes signs out the current session immediately."
+                )
+            }
 
             Section("About") {
                 LabeledContent("Version", value: model.appVersion)
@@ -41,11 +61,17 @@ struct SettingsRootView: View {
 
             Section {
                 Button(role: .destructive) {
-                    Task { await coordinator.signOut() }
+                    Task {
+                        if coordinator.sessionState == .demo {
+                            coordinator.exitDemo()
+                        } else {
+                            await coordinator.signOut()
+                        }
+                    }
                 } label: {
                     HStack {
                         Spacer()
-                        Text("Sign Out")
+                        Text(coordinator.sessionState == .demo ? "Exit Demo" : "Sign Out")
                         Spacer()
                     }
                 }

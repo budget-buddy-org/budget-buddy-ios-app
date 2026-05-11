@@ -30,6 +30,15 @@ struct SignInPlaceholderView: View {
                         }
                     }
                     .buttonStyle(.borderedProminent)
+                    .disabled(coordinator.sessionState == .signingIn)
+
+                    #if DEBUG
+                    Button("Explore Demo") {
+                        coordinator.enterDemo()
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.secondary)
+                    #endif
                 }
             }
             .listRowInsets(EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16))
@@ -54,6 +63,8 @@ struct SignInPlaceholderView: View {
             "Signed in."
         case .sessionExpired:
             "Your previous session expired. Sign in again to continue."
+        case .demo:
+            ""
         }
     }
 
@@ -67,6 +78,8 @@ struct SignInPlaceholderView: View {
             "Signed In"
         case .sessionExpired:
             "Sign In Again"
+        case .demo:
+            ""
         }
     }
 }
