@@ -1,0 +1,24 @@
+{
+  "originHash" : "9931bbd4d11e996a7d1984a3305d12f2ec4c41c387257f602dff4fda385db3a5",
+  "pins" : [
+    {
+      "identity" : "budget-buddy-contracts",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/budget-buddy-org/budget-buddy-contracts.git",
+      "state" : {
+        "revision" : "82baa8700253b103b50c9b5406ad8e5f7c6ba52e",
+        "version" : "3.4.0"
+      }
+    },
+    {
+      "identity" : "factory",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/hmlongco/Factory",
+      "state" : {
+        "revision" : "09bae642ac588ca0448260f161b5c8b31fa24395",
+        "version" : "3.0.1"
+      }
+    }
+  ],
+  "version" : 3
+}
