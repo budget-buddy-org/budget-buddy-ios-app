@@ -5,10 +5,15 @@ import FactoryKit
 struct TransactionsRootView: View {
     @Environment(RootCoordinator.self) private var coordinator
     @State private var model = TransactionsFeatureModel()
+    @State private var searchText = ""
 
     var body: some View {
         transactionsContent
             .navigationTitle("Transactions")
+            .searchable(text: $searchText, prompt: "Search transactions")
+            .onChange(of: searchText) { _, new in
+                model.updateSearch(new)
+            }
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     Button {
@@ -28,6 +33,7 @@ struct TransactionsRootView: View {
             }
             .task {
                 if let pendingFilters = coordinator.consumePendingTransactionsFilters() {
+                    searchText = pendingFilters.query ?? ""
                     await model.showTransactions(with: pendingFilters)
                 } else {
                     await model.loadIfNeeded()

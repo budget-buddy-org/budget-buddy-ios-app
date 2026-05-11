@@ -44,6 +44,7 @@ final class TransactionsFeatureModel {
     }
 
     struct Filters: Equatable, Sendable {
+        var query: String?
         var categoryId: UUID?
         var start: Date?
         var end: Date?
@@ -90,6 +91,9 @@ final class TransactionsFeatureModel {
 
     var activeFilterSummary: String? {
         var parts: [String] = []
+        if let q = activeFilters.query, !q.isEmpty {
+            parts.append("\"\(q)\"")
+        }
         if let categoryId, let category = categories.first(where: { $0.id == categoryId }) {
             parts.append(category.name)
         }
@@ -291,6 +295,7 @@ final class TransactionsFeatureModel {
     private func reloadAfterMutation() async {
         let invalidated = transactionsRepository.invalidatedQuery(from: currentQuery(page: 0))
         activeFilters = Filters(
+            query: invalidated.query,
             categoryId: invalidated.categoryId,
             start: invalidated.start,
             end: invalidated.end,
@@ -311,10 +316,25 @@ final class TransactionsFeatureModel {
         }
     }
 
+    private var searchTask: Task<Void, Never>?
+
+    func updateSearch(_ text: String) {
+        searchTask?.cancel()
+        searchTask = Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            let normalized = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            activeFilters.query = normalized.isEmpty ? nil : normalized
+            draftFilters.query = activeFilters.query
+            await reload()
+        }
+    }
+
     private func currentQuery(page: Int) -> TransactionListQuery {
         TransactionListQuery(
             page: page,
             size: 20,
+            query: activeFilters.query,
             categoryId: activeFilters.categoryId,
             start: activeFilters.start,
             end: activeFilters.end,

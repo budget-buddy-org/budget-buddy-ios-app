@@ -5,6 +5,7 @@ import OSLog
 nonisolated struct TransactionListQuery: Sendable, Equatable {
     var page: Int = 0
     var size: Int = 20
+    var query: String?
     var categoryId: UUID?
     var start: Date?
     var end: Date?
@@ -164,6 +165,7 @@ nonisolated struct LiveTransactionsRepository: TransactionsRepository {
         components.queryItems = APIHelper.mapValuesToQueryItems([
             "page": query.page,
             "size": query.size,
+            "query": query.query.flatMap { $0.isEmpty ? nil : $0 },
             "categoryId": query.categoryId,
             "start": query.start.map(formatLocalDate),
             "end": query.end.map(formatLocalDate),
