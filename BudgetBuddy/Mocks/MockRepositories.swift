@@ -60,6 +60,7 @@ nonisolated struct MockDashboardRepository: DashboardRepository {
 // MARK: - Mock ConnectivityMonitor
 
 final class MockConnectivityMonitor: ConnectivityMonitor, @unchecked Sendable {
+    nonisolated init() {}
     var isConnected: Bool = true
     func startMonitoring() {}
     func stopMonitoring() {}

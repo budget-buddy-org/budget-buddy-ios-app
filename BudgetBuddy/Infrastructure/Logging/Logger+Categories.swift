@@ -1,8 +1,8 @@
 import OSLog
 
 extension Logger {
-    private static let subsystem = Bundle.main.bundleIdentifier!
+    private nonisolated static let subsystem = Bundle.main.bundleIdentifier!
 
-    static let core = Logger(subsystem: subsystem, category: "Core")
-    static let UI   = Logger(subsystem: subsystem, category: "UI")
+    nonisolated static let core = Logger(subsystem: subsystem, category: "Core")
+    nonisolated static let UI   = Logger(subsystem: subsystem, category: "UI")
 }

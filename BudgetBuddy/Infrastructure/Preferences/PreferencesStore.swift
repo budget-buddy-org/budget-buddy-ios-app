@@ -28,7 +28,8 @@ enum ColorSchemePreference: String, CaseIterable, Sendable {
     }
 }
 
-nonisolated final class UserDefaultsPreferencesStore: PreferencesStore {
+// UserDefaults access is thread-safe per Apple documentation.
+nonisolated final class UserDefaultsPreferencesStore: PreferencesStore, @unchecked Sendable {
     private let defaults: UserDefaults
     private let colorSchemeKey = "colorSchemePreference"
 

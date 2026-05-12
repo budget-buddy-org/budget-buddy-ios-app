@@ -15,6 +15,8 @@ final class NWConnectivityMonitor: ConnectivityMonitor {
 
     @MainActor private(set) var isConnected: Bool = true
 
+    nonisolated init() {}
+
     nonisolated func startMonitoring() {
         monitor.pathUpdateHandler = { [weak self] path in
             let connected = path.status == .satisfied

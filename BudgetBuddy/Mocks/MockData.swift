@@ -5,28 +5,28 @@ import Foundation
 // MARK: - Category mock data
 
 extension BudgetBuddyContracts.Category {
-    static let previewGroceries = BudgetBuddyContracts.Category(
+    nonisolated static let previewGroceries = BudgetBuddyContracts.Category(
         id: UUID(uuidString: "00000001-0000-0000-0000-000000000000")!,
         name: "Groceries"
     )
-    static let previewTransport = BudgetBuddyContracts.Category(
+    nonisolated static let previewTransport = BudgetBuddyContracts.Category(
         id: UUID(uuidString: "00000002-0000-0000-0000-000000000000")!,
         name: "Transport"
     )
-    static let previewDining = BudgetBuddyContracts.Category(
+    nonisolated static let previewDining = BudgetBuddyContracts.Category(
         id: UUID(uuidString: "00000003-0000-0000-0000-000000000000")!,
         name: "Dining Out"
     )
-    static let previewEntertainment = BudgetBuddyContracts.Category(
+    nonisolated static let previewEntertainment = BudgetBuddyContracts.Category(
         id: UUID(uuidString: "00000004-0000-0000-0000-000000000000")!,
         name: "Entertainment"
     )
-    static let previewUtilities = BudgetBuddyContracts.Category(
+    nonisolated static let previewUtilities = BudgetBuddyContracts.Category(
         id: UUID(uuidString: "00000005-0000-0000-0000-000000000000")!,
         name: "Utilities"
     )
 
-    static let previewList: [BudgetBuddyContracts.Category] = [
+    nonisolated static let previewList: [BudgetBuddyContracts.Category] = [
         .previewGroceries, .previewTransport, .previewDining,
         .previewEntertainment, .previewUtilities
     ]
@@ -35,7 +35,7 @@ extension BudgetBuddyContracts.Category {
 // MARK: - Transaction mock data
 
 extension Transaction {
-    static let preview = Transaction(
+    nonisolated static let preview = Transaction(
         id: UUID(uuidString: "10000001-0000-0000-0000-000000000000")!,
         categoryId: BudgetBuddyContracts.Category.previewGroceries.id,
         amount: 4299,
@@ -45,7 +45,7 @@ extension Transaction {
         description: "Weekly groceries"
     )
 
-    static let previewList: [Transaction] = [
+    nonisolated static let previewList: [Transaction] = [
         Transaction(
             id: UUID(uuidString: "10000001-0000-0000-0000-000000000000")!,
             categoryId: BudgetBuddyContracts.Category.previewGroceries.id,
@@ -94,14 +94,14 @@ extension PaginationMeta {
 }
 
 extension PaginatedCategories {
-    static let preview = PaginatedCategories(
+    nonisolated static let preview = PaginatedCategories(
         items: BudgetBuddyContracts.Category.previewList,
         meta: PaginationMeta(page: 0, size: 20, total: Int64(BudgetBuddyContracts.Category.previewList.count))
     )
 }
 
 extension PaginatedTransactions {
-    static let preview = PaginatedTransactions(
+    nonisolated static let preview = PaginatedTransactions(
         items: Transaction.previewList,
         meta: PaginationMeta(page: 0, size: 20, total: Int64(Transaction.previewList.count))
     )
@@ -110,7 +110,7 @@ extension PaginatedTransactions {
 // MARK: - DashboardSummary mock data
 
 extension DashboardSummary {
-    static let preview: DashboardSummary = {
+    nonisolated static let preview: DashboardSummary = {
         let month = Calendar.current.dateComponents([.year, .month], from: .now)
         let breakdowns: [CategoryBreakdown] = [
             CategoryBreakdown(

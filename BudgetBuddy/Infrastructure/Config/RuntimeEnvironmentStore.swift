@@ -14,7 +14,8 @@ nonisolated struct RuntimeEnvironmentOverrides: Sendable, Equatable {
     static let empty = RuntimeEnvironmentOverrides(apiBaseURL: nil, oidcIssuer: nil)
 }
 
-nonisolated final class UserDefaultsRuntimeEnvironmentStore: RuntimeEnvironmentStore {
+// UserDefaults access is thread-safe per Apple documentation.
+nonisolated final class UserDefaultsRuntimeEnvironmentStore: RuntimeEnvironmentStore, @unchecked Sendable {
     private let defaults: UserDefaults
     private let configService: ConfigService
     private let apiBaseURLKey = "runtimeEnvironment.apiBaseURL"
