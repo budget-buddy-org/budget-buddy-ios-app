@@ -297,6 +297,6 @@ private struct CategoryBreakdownRow: View {
 
 #Preview {
     let _ = Container.registerMocks()
-    return NavigationStack { DashboardRootView() }
+    NavigationStack { DashboardRootView() }
         .environment(RootCoordinator(connectivityMonitor: MockConnectivityMonitor()))
 }

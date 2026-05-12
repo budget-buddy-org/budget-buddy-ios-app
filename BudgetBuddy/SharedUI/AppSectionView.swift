@@ -20,19 +20,19 @@ struct AppSectionView: View {
 
 #Preview("Dashboard") {
     let _ = Container.registerMocks()
-    return NavigationStack { AppSectionView(section: .dashboard) }
+    NavigationStack { AppSectionView(section: .dashboard) }
         .environment(RootCoordinator(connectivityMonitor: MockConnectivityMonitor()))
 }
 
 #Preview("Transactions") {
     let _ = Container.registerMocks()
-    return NavigationStack { AppSectionView(section: .transactions) }
+    NavigationStack { AppSectionView(section: .transactions) }
         .environment(RootCoordinator(connectivityMonitor: MockConnectivityMonitor()))
 }
 
 #Preview("Categories") {
     let _ = Container.registerMocks()
-    return NavigationStack { AppSectionView(section: .categories) }
+    NavigationStack { AppSectionView(section: .categories) }
         .environment(RootCoordinator(connectivityMonitor: MockConnectivityMonitor()))
 }
 

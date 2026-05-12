@@ -248,6 +248,6 @@ private struct TransactionRow: View {
 
 #Preview {
     let _ = Container.registerMocks()
-    return NavigationStack { TransactionsRootView() }
+    NavigationStack { TransactionsRootView() }
         .environment(RootCoordinator(connectivityMonitor: MockConnectivityMonitor()))
 }

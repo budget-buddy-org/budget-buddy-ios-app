@@ -172,5 +172,5 @@ private struct CategoryRow: View {
 
 #Preview {
     let _ = Container.registerMocks()
-    return NavigationStack { CategoriesRootView() }
+    NavigationStack { CategoriesRootView() }
 }

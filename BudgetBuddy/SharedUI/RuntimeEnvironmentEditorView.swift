@@ -10,7 +10,7 @@ struct RuntimeEnvironmentEditorView: View {
     var body: some View {
         @Bindable var model = model
 
-        return Section("Server Configuration") {
+        Section("Server Configuration") {
             TextField("API Base URL", text: $model.apiBaseURL)
 #if os(iOS)
                 .textInputAutocapitalization(.never)

@@ -102,6 +102,6 @@ struct AppShellView: View {
 
 #Preview {
     let _ = Container.registerMocks()
-    return AppShellView()
+    AppShellView()
         .environment(RootCoordinator(connectivityMonitor: MockConnectivityMonitor()))
 }
