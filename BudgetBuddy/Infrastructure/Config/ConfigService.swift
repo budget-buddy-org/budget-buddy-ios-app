@@ -21,7 +21,11 @@ nonisolated enum ConfigServiceError: LocalizedError, Sendable {
 nonisolated extension ConfigService {
     func urlValue(_ value: String?, key: String) throws -> URL {
         let rawValue = try requiredStringValue(value, key: key)
-        guard let url = URL(string: rawValue) else {
+        // iOS 17+ URL parsing is permissive (e.g. accepts "not a url"), so explicitly
+        // require an absolute URL with a scheme and host.
+        guard let url = URL(string: rawValue),
+              let scheme = url.scheme, !scheme.isEmpty,
+              let host = url.host(), !host.isEmpty else {
             throw ConfigServiceError.invalidValue(key: key)
         }
         return url
