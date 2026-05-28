@@ -220,11 +220,16 @@ private struct TransactionRow: View {
 
             HStack {
                 Label(transaction.type.rawValue.capitalized, systemImage: transaction.type == .expense ? "arrow.up.circle" : "arrow.down.circle")
+                if transaction.date > .now {
+                    Image(systemName: "clock")
+                        .accessibilityLabel("Scheduled")
+                }
                 Spacer()
                 Text(transaction.date, format: .dateTime.year().month().day())
                     .foregroundStyle(.secondary)
             }
             .font(.caption)
+            .foregroundStyle(.secondary)
         }
         .swipeActions {
             Button("Delete", role: .destructive, action: onDelete)

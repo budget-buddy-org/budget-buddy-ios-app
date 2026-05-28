@@ -52,7 +52,12 @@ final class CategoriesFeatureModel {
     private(set) var presentedSheet: Sheet?
     private(set) var deleteConfirmationID: UUID?
     private(set) var editorMode: EditorMode = .create
-    var editorDraft: String = ""
+    struct CategoryDraft {
+        var name: String = ""
+        var monthlyBudget: Int64?
+    }
+
+    var editorDraft: CategoryDraft = CategoryDraft()
 
     init(repository: CategoriesRepository? = nil) {
         self.repository = repository ?? Container.shared.categoriesRepository()
@@ -115,7 +120,7 @@ final class CategoriesFeatureModel {
 
     func presentCreate() {
         editorMode = .create
-        editorDraft = ""
+        editorDraft = CategoryDraft()
         editorErrorMessage = nil
         presentedSheet = .editor(.create)
     }
@@ -127,7 +132,7 @@ final class CategoriesFeatureModel {
 
         do {
             let category = try await repository.get(categoryId: categoryId)
-            editorDraft = category.name
+            editorDraft = CategoryDraft(name: category.name, monthlyBudget: category.monthlyBudget)
             presentedSheet = .editor(.edit(categoryId))
         } catch {
             viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
@@ -172,7 +177,7 @@ final class CategoriesFeatureModel {
     }
 
     func saveEditor() async {
-        let trimmedName = editorDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedName = editorDraft.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else {
             editorErrorMessage = "Name is required."
             return
@@ -186,10 +191,10 @@ final class CategoriesFeatureModel {
             switch editorMode {
             case .create:
                 Logger.UI.debug("categories: saveEditor create")
-                _ = try await repository.create(name: trimmedName)
+                _ = try await repository.create(name: trimmedName, monthlyBudget: editorDraft.monthlyBudget)
             case .edit(let categoryId):
                 Logger.UI.debug("categories: saveEditor edit id=\(categoryId)")
-                _ = try await repository.update(categoryId: categoryId, name: trimmedName)
+                _ = try await repository.update(categoryId: categoryId, name: trimmedName, monthlyBudget: editorDraft.monthlyBudget)
             }
             Logger.UI.info("categories: saved successfully")
             presentedSheet = nil

@@ -13,11 +13,11 @@ nonisolated struct MockCategoriesRepository: CategoriesRepository {
         BudgetBuddyContracts.Category.previewList.first(where: { $0.id == categoryId })
             ?? .previewGroceries
     }
-    func create(name: String) async throws -> BudgetBuddyContracts.Category {
-        BudgetBuddyContracts.Category(id: UUID(), name: name)
+    func create(name: String, monthlyBudget: Int64?) async throws -> BudgetBuddyContracts.Category {
+        BudgetBuddyContracts.Category(id: UUID(), name: name, monthlyBudget: monthlyBudget)
     }
-    func update(categoryId: UUID, name: String) async throws -> BudgetBuddyContracts.Category {
-        BudgetBuddyContracts.Category(id: categoryId, name: name)
+    func update(categoryId: UUID, name: String, monthlyBudget: Int64?) async throws -> BudgetBuddyContracts.Category {
+        BudgetBuddyContracts.Category(id: categoryId, name: name, monthlyBudget: monthlyBudget)
     }
     func delete(categoryId: UUID) async throws {}
 }

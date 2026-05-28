@@ -4,11 +4,23 @@ struct CategoryEditorView: View {
     let model: CategoriesFeatureModel
     @Environment(\.dismiss) private var dismiss
 
+    @State private var budgetText = ""
+
     var body: some View {
         NavigationStack {
             Form {
                 Section("Name") {
                     TextField("Category name", text: nameBinding)
+                }
+
+                Section("Monthly Budget") {
+                    TextField("Optional budget", text: $budgetText)
+                        .onChange(of: budgetText) { _, new in
+                            model.editorDraft.monthlyBudget = TransactionAmountFormatter.parseMinorUnits(new)
+                        }
+#if os(iOS)
+                        .keyboardType(.decimalPad)
+#endif
                 }
 
                 if let editorErrorMessage = model.editorErrorMessage {
@@ -47,6 +59,12 @@ struct CategoryEditorView: View {
                     ProgressView()
                 }
             }
+            .onAppear {
+                budgetText = TransactionAmountFormatter.editableString(
+                    fromMinorUnits: model.editorDraft.monthlyBudget,
+                    currencyCode: Locale.current.currency?.identifier ?? "USD"
+                )
+            }
         }
     }
 
@@ -66,8 +84,8 @@ struct CategoryEditorView: View {
 
     private var nameBinding: Binding<String> {
         Binding(
-            get: { model.editorDraft },
-            set: { model.editorDraft = $0 }
+            get: { model.editorDraft.name },
+            set: { model.editorDraft.name = $0 }
         )
     }
 }
