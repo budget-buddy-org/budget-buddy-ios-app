@@ -2,16 +2,35 @@ import BudgetBuddyContracts
 import SwiftUI
 
 struct TransactionEditorView: View {
+    private enum CategorySelection: Hashable {
+        case none
+        case category(UUID)
+        case createNew
+    }
+
     let model: TransactionsFeatureModel
     @Environment(\.dismiss) private var dismiss
 
     @State private var amountText = ""
     @State private var showCustomDatePicker = false
+    @State private var showCurrencyPicker = false
+    @State private var showCategoryCreation = false
+    @State private var isCreatingCategory = false
+    @State private var categoryIdBeforeCreation: UUID? = nil
+    @FocusState private var isAmountFocused: Bool
+    
+    private var listRowBackgroundColor: Color {
+#if os(iOS)
+        Color(.systemGroupedBackground)
+#elseif os(macOS)
+        Color(nsColor: .windowBackgroundColor)
+#endif
+    }
 
     var body: some View {
         NavigationStack {
             Form {
-                // Type toggle — prominent segmented control at the top
+                // 1. Type toggle
                 Section {
                     Picker("Type", selection: typeBinding) {
                         ForEach(TransactionType.allCases, id: \.self) { type in
@@ -22,51 +41,68 @@ struct TransactionEditorView: View {
                     .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                 }
 
+                // 2. Amount + currency — floats over grouped background
+                Section {
+                    amountEntry
+                        .listRowBackground(listRowBackgroundColor)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets())
+
+                    currencyButton
+                        .listRowBackground(listRowBackgroundColor)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets())
+                }
+
+                // 3. Details
                 Section("Details") {
-                    Picker("Category", selection: categoryBinding) {
-                        Text("Select Category").tag(UUID?.none)
+                    Picker("Category", selection: categoryPickerBinding) {
+                        Text("None").tag(CategorySelection.none)
                         ForEach(model.categories) { category in
-                            Text(category.name).tag(UUID?.some(category.id))
+                            Text(category.name).tag(CategorySelection.category(category.id))
+                        }
+                        Text("Create Category").tag(CategorySelection.createNew)
+                    }
+
+                    if isCreatingCategory {
+                        Button("Add Category") {
+                            categoryIdBeforeCreation = model.editorDraft.categoryId
+                            showCategoryCreation = true
                         }
                     }
 
-                    TextField("Amount", text: $amountText)
-#if os(iOS)
-                        .keyboardType(.decimalPad)
-#endif
-
-                    TextField("Currency", text: currencyBinding)
-#if os(iOS)
-                        .textInputAutocapitalization(.characters)
-#endif
-
-                    // Date quick-pick: Today / Yesterday / Custom
                     datePicker
                 }
 
+                // 4. Note
                 Section("Note") {
                     TextField("Optional description", text: descriptionBinding, axis: .vertical)
                         .lineLimit(3...6)
+#if os(iOS)
                         .textInputAutocapitalization(.sentences)
+#endif
                         .autocorrectionDisabled(false)
                 }
 
-                if let categoriesErrorMessage = model.categoriesErrorMessage {
+                if let message = model.categoriesErrorMessage {
                     Section {
-                        Label(categoriesErrorMessage, systemImage: "exclamationmark.triangle")
+                        Label(message, systemImage: "exclamationmark.triangle")
                             .foregroundStyle(.orange)
                     }
                 }
 
-                if let editorErrorMessage = model.editorErrorMessage {
+                if let message = model.editorErrorMessage {
                     Section {
-                        Label(editorErrorMessage, systemImage: "exclamationmark.triangle")
+                        Label(message, systemImage: "exclamationmark.triangle")
                             .foregroundStyle(.orange)
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(title)
-#if os(macOS)
+#if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+#elseif os(macOS)
             .formStyle(.grouped)
 #endif
             .toolbar {
@@ -76,7 +112,6 @@ struct TransactionEditorView: View {
                         dismiss()
                     }
                 }
-
                 ToolbarItem(placement: .confirmationAction) {
                     Button(saveButtonTitle) {
                         model.editorDraft.amountMinorUnits = TransactionAmountFormatter.parseMinorUnits(amountText)
@@ -91,9 +126,20 @@ struct TransactionEditorView: View {
                 }
             }
             .overlay {
-                if model.isSaving {
-                    ProgressView()
+                if model.isSaving { ProgressView() }
+            }
+            .sheet(isPresented: $showCurrencyPicker) {
+                CurrencyList(
+                    preselectedCurrency: Currency.find(code: model.editorDraft.currency),
+                    onSelection: { model.editorDraft.currency = $0.code }
+                )
+            }
+            .sheet(isPresented: $showCategoryCreation, onDismiss: {
+                if model.editorDraft.categoryId != categoryIdBeforeCreation {
+                    isCreatingCategory = false
                 }
+            }) {
+                NewCategorySheet(model: model)
             }
             .onAppear {
                 if model.editorDraft.currency.isEmpty {
@@ -103,17 +149,67 @@ struct TransactionEditorView: View {
                     fromMinorUnits: model.editorDraft.amountMinorUnits,
                     currencyCode: model.editorDraft.currency
                 )
-                // Show the full date picker if the draft date is not today or yesterday
                 let calendar = Calendar.current
                 let today = calendar.startOfDay(for: .now)
                 let yesterday = calendar.date(byAdding: .day, value: -1, to: today)!
                 let draftDay = calendar.startOfDay(for: model.editorDraft.date)
                 showCustomDatePicker = draftDay != today && draftDay != yesterday
+                isAmountFocused = true
             }
         }
     }
 
-    // MARK: - Date quick-pick
+    // MARK: - Amount Entry
+
+    // ZStack: animated Text on bottom (contentTransition works on Text),
+    // invisible TextField on top (receives focus and keyboard input).
+    // .foregroundStyle(.clear) hides the duplicate text while keeping the cursor visible.
+    private var amountEntry: some View {
+        ZStack {
+            Text(amountText.isEmpty ? "0" : amountText)
+                .font(.system(size: 56, weight: .bold, design: .monospaced))
+                .foregroundStyle(amountText.isEmpty ? .tertiary : .primary)
+                .contentTransition(.numericText())
+                .animation(.spring(duration: 0.2), value: amountText)
+                .allowsHitTesting(false)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .truncationMode(.middle)
+
+            TextField("", text: $amountText)
+                .font(.system(size: 56, weight: .bold, design: .monospaced))
+                .multilineTextAlignment(.center)
+#if os(iOS)
+                .keyboardType(.decimalPad)
+#endif
+                .focused($isAmountFocused)
+                .foregroundStyle(.clear)
+        }
+        .frame(maxWidth: .infinity, minHeight: 80)
+    }
+
+    // MARK: - Currency Button
+
+    private var currencyButton: some View {
+        HStack {
+            Spacer()
+            Button {
+                showCurrencyPicker = true
+            } label: {
+                HStack(spacing: 4) {
+                    Text(model.editorDraft.currency)
+                        .font(.subheadline.weight(.semibold))
+                    Image(systemName: "chevron.down")
+                        .font(.caption.weight(.semibold))
+                }
+            }
+            .buttonStyle(.bordered)
+            Spacer()
+        }
+        .padding(.bottom, 8)
+    }
+
+    // MARK: - Date Quick-Pick
 
     @ViewBuilder
     private var datePicker: some View {
@@ -130,13 +226,9 @@ struct TransactionEditorView: View {
             .pickerStyle(.segmented)
 
             if showCustomDatePicker {
-                DatePicker(
-                    "Date",
-                    selection: dateBinding,
-                    displayedComponents: .date
-                )
-                .datePickerStyle(.compact)
-                .labelsHidden()
+                DatePicker("Date", selection: dateBinding, displayedComponents: .date)
+                    .datePickerStyle(.compact)
+                    .labelsHidden()
             }
         }
         .padding(.vertical, 4)
@@ -169,35 +261,41 @@ struct TransactionEditorView: View {
         )
     }
 
+    // MARK: - Helpers
+
     private var title: String {
         switch model.editorMode {
-        case .create:
-            "Add Transaction"
-        case .edit:
-            "Edit Transaction"
+        case .create: "Add Transaction"
+        case .edit: "Edit Transaction"
         }
     }
 
     private var saveButtonTitle: String {
         switch model.editorMode {
-        case .create:
-            "Create"
-        case .edit:
-            "Save"
+        case .create: "Create"
+        case .edit: "Save"
         }
     }
 
-    private var categoryBinding: Binding<UUID?> {
+    private var categoryPickerBinding: Binding<CategorySelection> {
         Binding(
-            get: { model.editorDraft.categoryId },
-            set: { model.editorDraft.categoryId = $0 }
-        )
-    }
-
-    private var currencyBinding: Binding<String> {
-        Binding(
-            get: { model.editorDraft.currency },
-            set: { model.editorDraft.currency = String($0.prefix(3)).uppercased() }
+            get: {
+                if isCreatingCategory { return .createNew }
+                guard let id = model.editorDraft.categoryId else { return .none }
+                return .category(id)
+            },
+            set: { selection in
+                switch selection {
+                case .none:
+                    model.editorDraft.categoryId = nil
+                    isCreatingCategory = false
+                case .category(let id):
+                    model.editorDraft.categoryId = id
+                    isCreatingCategory = false
+                case .createNew:
+                    isCreatingCategory = true
+                }
+            }
         )
     }
 
@@ -220,6 +318,67 @@ struct TransactionEditorView: View {
             get: { model.editorDraft.description },
             set: { model.editorDraft.description = $0 }
         )
+    }
+}
+
+// MARK: - New Category Sheet
+
+private struct NewCategorySheet: View {
+    let model: TransactionsFeatureModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Name", text: Binding(
+                        get: { model.newCategoryName },
+                        set: { model.newCategoryName = $0 }
+                    ))
+#if os(iOS)
+                    .textInputAutocapitalization(.words)
+#endif
+                }
+
+                if let error = model.categoryCreationErrorMessage {
+                    Section {
+                        Label(error, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                    }
+                }
+            }
+            .navigationTitle("New Category")
+#if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+#elseif os(macOS)
+            .formStyle(.grouped)
+#endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        model.newCategoryName = ""
+                        dismiss()
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Create") {
+                        Task {
+                            await model.createCategory()
+                            if model.categoryCreationErrorMessage == nil {
+                                dismiss()
+                            }
+                        }
+                    }
+                    .disabled(
+                        model.newCategoryName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            || model.isSavingCategory
+                    )
+                }
+            }
+            .overlay {
+                if model.isSavingCategory { ProgressView() }
+            }
+        }
     }
 }
 
