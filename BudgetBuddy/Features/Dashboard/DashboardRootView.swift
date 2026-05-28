@@ -220,9 +220,15 @@ private struct RecentTransactionRow: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-                Text(transaction.date, style: .date)
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                HStack(spacing: 4) {
+                    Text(transaction.date, style: .date)
+                    if transaction.date > .now {
+                        Image(systemName: "clock")
+                            .accessibilityLabel("Scheduled")
+                    }
+                }
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
             }
             Spacer()
             Text(formattedAmount)

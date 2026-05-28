@@ -7,8 +7,8 @@ nonisolated protocol CategoriesRepository: Sendable {
     func fetchPage(_ page: Int) async throws -> PaginatedCategories
     func fetchAll() async throws -> [BudgetBuddyContracts.Category]
     func get(categoryId: UUID) async throws -> BudgetBuddyContracts.Category
-    func create(name: String) async throws -> BudgetBuddyContracts.Category
-    func update(categoryId: UUID, name: String) async throws -> BudgetBuddyContracts.Category
+    func create(name: String, monthlyBudget: Int64?) async throws -> BudgetBuddyContracts.Category
+    func update(categoryId: UUID, name: String, monthlyBudget: Int64?) async throws -> BudgetBuddyContracts.Category
     func delete(categoryId: UUID) async throws
 }
 
@@ -70,11 +70,11 @@ nonisolated struct LiveCategoriesRepository: CategoriesRepository {
         }
     }
 
-    func create(name: String) async throws -> BudgetBuddyContracts.Category {
+    func create(name: String, monthlyBudget: Int64?) async throws -> BudgetBuddyContracts.Category {
         Logger.core.debug("categories.create: name=\(name)")
         do {
             return try await CategoriesAPI.createCategory(
-                categoryWrite: CategoryWrite(name: name),
+                categoryWrite: CategoryWrite(name: name, monthlyBudget: monthlyBudget),
                 apiConfiguration: client.apiConfiguration()
             )
         } catch {
@@ -83,12 +83,12 @@ nonisolated struct LiveCategoriesRepository: CategoriesRepository {
         }
     }
 
-    func update(categoryId: UUID, name: String) async throws -> BudgetBuddyContracts.Category {
+    func update(categoryId: UUID, name: String, monthlyBudget: Int64?) async throws -> BudgetBuddyContracts.Category {
         Logger.core.debug("categories.update: id=\(categoryId)")
         do {
             return try await CategoriesAPI.replaceCategory(
                 categoryId: categoryId,
-                categoryWrite: CategoryWrite(name: name),
+                categoryWrite: CategoryWrite(name: name, monthlyBudget: monthlyBudget),
                 apiConfiguration: client.apiConfiguration()
             )
         } catch {

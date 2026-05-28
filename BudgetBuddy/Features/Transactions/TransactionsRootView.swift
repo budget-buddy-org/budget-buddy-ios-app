@@ -50,22 +50,22 @@ struct TransactionsRootView: View {
             .refreshable {
                 await model.refresh()
             }
-            .confirmationDialog(
+            .alert(
                 "Delete this transaction?",
                 isPresented: deleteDialogBinding,
-                titleVisibility: .visible
-            ) {
-                Button("Delete", role: .destructive) {
-                    Task {
-                        await model.confirmDelete()
+                actions: {
+                    Button("Delete", role: .destructive) {
+                        // Capture the ID synchronously here — the binding setter fires
+                        // after this action, so cancelDelete() can't race us.
+                        if let id = model.deleteConfirmationID {
+                            Task { await model.confirmDelete(transactionID: id) }
+                        }
                     }
+                    Button("Cancel", role: .cancel) {}
+                }, message: {
+                    Text("This action cannot be undone.")
                 }
-                Button("Cancel", role: .cancel) {
-                    model.cancelDelete()
-                }
-            } message: {
-                Text("This action cannot be undone.")
-            }
+            )
         #if os(macOS)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         #endif
@@ -173,6 +173,15 @@ struct TransactionsRootView: View {
         }
     }
 
+    private var deleteDialogBinding: Binding<Bool> {
+        Binding(
+            get: { model.deleteConfirmationID != nil },
+            set: { isPresented in
+                if !isPresented { model.cancelDelete() }
+            }
+        )
+    }
+
     private var sheetBinding: Binding<TransactionsFeatureModel.Sheet?> {
         Binding(
             get: { model.presentedSheet },
@@ -180,16 +189,7 @@ struct TransactionsRootView: View {
         )
     }
 
-    private var deleteDialogBinding: Binding<Bool> {
-        Binding(
-            get: { model.deleteConfirmationID != nil },
-            set: { isPresented in
-                if !isPresented {
-                    model.cancelDelete()
-                }
-            }
-        )
-    }
+
 }
 
 private struct TransactionRow: View {
@@ -220,11 +220,16 @@ private struct TransactionRow: View {
 
             HStack {
                 Label(transaction.type.rawValue.capitalized, systemImage: transaction.type == .expense ? "arrow.up.circle" : "arrow.down.circle")
+                if transaction.date > .now {
+                    Image(systemName: "clock")
+                        .accessibilityLabel("Scheduled")
+                }
                 Spacer()
                 Text(transaction.date, format: .dateTime.year().month().day())
                     .foregroundStyle(.secondary)
             }
             .font(.caption)
+            .foregroundStyle(.secondary)
         }
         .swipeActions {
             Button("Delete", role: .destructive, action: onDelete)

@@ -149,13 +149,26 @@ private struct CategoryRow: View {
     let onDelete: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(category.name)
-                .font(.headline)
-            if let updatedAt = category.updatedAt {
-                Text("Updated \(updatedAt, format: .dateTime.year().month().day())")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(category.name)
+                    .font(.headline)
+                if let updatedAt = category.updatedAt {
+                    Text("Updated \(updatedAt, format: .dateTime.year().month().day())")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if let budget = category.monthlyBudget {
+                Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(formattedBudget(budget))
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                    Text("/ mo")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
             }
         }
         .swipeActions {
@@ -167,6 +180,15 @@ private struct CategoryRow: View {
             Button("Edit", action: onEdit)
             Button("Delete", role: .destructive, action: onDelete)
         }
+    }
+
+    private func formattedBudget(_ minorUnits: Int64) -> String {
+        let value = Double(minorUnits) / 100.0
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.minimumFractionDigits = 2
+        formatter.maximumFractionDigits = 2
+        return formatter.string(from: NSNumber(value: value)) ?? "\(value)"
     }
 }
 

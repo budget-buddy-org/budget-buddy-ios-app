@@ -65,8 +65,11 @@ final class TransactionsFeatureModel {
     private(set) var isRefreshing = false
     private(set) var isLoadingMore = false
     private(set) var isSaving = false
+    private(set) var isSavingCategory = false
     private(set) var editorErrorMessage: String?
     private(set) var categoriesErrorMessage: String?
+    private(set) var categoryCreationErrorMessage: String?
+    var newCategoryName: String = ""
     private(set) var pageMeta: PaginationMeta?
     private(set) var activeFilters: Filters = .default
     var draftFilters: Filters = .default
@@ -218,6 +221,23 @@ final class TransactionsFeatureModel {
         editorErrorMessage = nil
     }
 
+    func createCategory() async {
+        let name = newCategoryName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        isSavingCategory = true
+        categoryCreationErrorMessage = nil
+        defer { isSavingCategory = false }
+        do {
+            let created = try await categoriesRepository.create(name: name, monthlyBudget: nil)
+            categories.append(created)
+            categories.sort { $0.name < $1.name }
+            editorDraft.categoryId = created.id
+            newCategoryName = ""
+        } catch {
+            categoryCreationErrorMessage = error.localizedDescription
+        }
+    }
+
     func requestDelete(transactionID: UUID) {
         deleteConfirmationID = transactionID
     }
@@ -226,10 +246,7 @@ final class TransactionsFeatureModel {
         deleteConfirmationID = nil
     }
 
-    func confirmDelete() async {
-        guard let transactionID = deleteConfirmationID else { return }
-        deleteConfirmationID = nil
-
+    func confirmDelete(transactionID: UUID) async {
         Logger.UI.debug("transactions: confirmDelete id=\(transactionID)")
         let snapshot = transactions
         transactions.removeAll { $0.id == transactionID }
