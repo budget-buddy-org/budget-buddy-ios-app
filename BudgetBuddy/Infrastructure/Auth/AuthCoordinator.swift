@@ -49,6 +49,13 @@ actor OIDCAuthCoordinator: AuthCoordinator {
     private var refreshTask: Task<AuthSession?, Error>?
     private var stateStorage: AuthState = .signedOut
 
+    // Bypass the system proxy so macOS sandbox doesn't block loopback proxy connections
+    private let urlSession: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.connectionProxyDictionary = [:]
+        return URLSession(configuration: config)
+    }()
+
     init(tokenStore: TokenStore) {
         self.tokenStore = tokenStore
     }
@@ -244,7 +251,7 @@ actor OIDCAuthCoordinator: AuthCoordinator {
 
         let discoveryURL = config.oidcIssuer.appending(path: ".well-known/openid-configuration")
         Logger.core.debug("discovery: fetching from \(discoveryURL.absoluteString)")
-        let (data, _) = try await URLSession.shared.data(from: discoveryURL)
+        let (data, _) = try await urlSession.data(from: discoveryURL)
         let document = try JSONDecoder().decode(OIDCDiscoveryDocument.self, from: data)
         discoveryDocument = document
         return document
@@ -268,7 +275,7 @@ actor OIDCAuthCoordinator: AuthCoordinator {
             "client_id": config.oidcClientID,
             "code_verifier": verifier,
         ])
-        let (data, _) = try await URLSession.shared.data(for: request)
+        let (data, _) = try await urlSession.data(for: request)
         return try JSONDecoder().decode(OIDCTokenResponse.self, from: data)
     }
 
@@ -286,7 +293,7 @@ actor OIDCAuthCoordinator: AuthCoordinator {
             "refresh_token": refreshToken,
             "client_id": config.oidcClientID,
         ])
-        let (data, _) = try await URLSession.shared.data(for: request)
+        let (data, _) = try await urlSession.data(for: request)
         return try JSONDecoder().decode(OIDCTokenResponse.self, from: data)
     }
 
