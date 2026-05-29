@@ -105,12 +105,12 @@ nonisolated struct LiveTransactionsRepository: TransactionsRepository {
 
     func update(transactionID: UUID, draft: TransactionDraft) async throws -> Transaction {
         Logger.core.debug("transactions.update: id=\(transactionID)")
-        let transactionUpdate = try makeUpdate(from: draft)
+        let transactionWrite = try makeWrite(from: draft)
 
         do {
             return try await TransactionsAPI.updateTransaction(
                 transactionId: transactionID,
-                transactionUpdate: transactionUpdate,
+                transactionWrite: transactionWrite,
                 apiConfiguration: client.apiConfiguration()
             )
         } catch {
@@ -206,18 +206,6 @@ nonisolated struct LiveTransactionsRepository: TransactionsRepository {
             currency: trimmedCurrency,
             date: draft.date,
             description: description
-        )
-    }
-
-    private func makeUpdate(from draft: TransactionDraft) throws -> TransactionUpdate {
-        let write = try makeWrite(from: draft)
-        return TransactionUpdate(
-            categoryId: write.categoryId,
-            amount: write.amount,
-            type: write.type,
-            currency: write.currency,
-            date: write.date,
-            description: write.description
         )
     }
 
