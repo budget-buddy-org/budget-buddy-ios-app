@@ -127,6 +127,7 @@ actor OIDCAuthCoordinator: AuthCoordinator {
             URLQueryItem(name: "code_challenge", value: verifier.challenge),
             URLQueryItem(name: "code_challenge_method", value: "S256"),
             URLQueryItem(name: "state", value: requestState),
+            URLQueryItem(name: "prompt", value: "select_account"),
         ]
 
         guard let authorizationURL = components?.url else {

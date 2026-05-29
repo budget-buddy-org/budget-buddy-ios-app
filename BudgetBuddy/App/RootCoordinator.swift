@@ -224,6 +224,7 @@ final class RootCoordinator {
     #endif
 
     private func resetSignedInState() {
+        selectedSection = .dashboard
         categoriesDiagnostics = .idle
         transactionsDiagnostics = .idle
         pendingTransactionsFilters = nil
