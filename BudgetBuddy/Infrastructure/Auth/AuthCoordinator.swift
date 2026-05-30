@@ -24,6 +24,7 @@ nonisolated enum AuthCoordinatorError: LocalizedError, Sendable {
     case missingCode
     case sessionExpired
     case unsupportedResponse
+    case refreshRejected(reason: String)
 
     var errorDescription: String? {
         switch self {
@@ -37,6 +38,8 @@ nonisolated enum AuthCoordinatorError: LocalizedError, Sendable {
             "Your session has expired. Please sign in again."
         case .unsupportedResponse:
             "Authentication response was not supported."
+        case .refreshRejected(let reason):
+            "Token refresh was rejected by the server: \(reason)"
         }
     }
 }
@@ -208,7 +211,7 @@ actor OIDCAuthCoordinator: AuthCoordinator {
             Logger.core.debug("handleUnauthorizedResponse: refreshed=\(refreshed)")
             return refreshed
         } catch {
-            Logger.core.debug("handleUnauthorizedResponse: refreshed=false")
+            Logger.core.error("handleUnauthorizedResponse: refresh threw \(error.localizedDescription), session already cleared")
             return false
         }
     }
@@ -225,15 +228,23 @@ actor OIDCAuthCoordinator: AuthCoordinator {
 
         Logger.core.debug("refreshSession: starting token refresh")
         let task = Task<AuthSession?, Error> {
-            let discovery = try await self.fetchDiscoveryDocument(for: config)
-            let response = try await self.refreshToken(
-                refreshToken: refreshToken,
-                config: config,
-                discovery: discovery
-            )
-            let session = self.makeSession(from: response, refreshTokenFallback: refreshToken)
-            try self.tokenStore.saveSession(session)
-            return session
+            do {
+                let discovery = try await self.fetchDiscoveryDocument(for: config)
+                let response = try await self.refreshToken(
+                    refreshToken: refreshToken,
+                    config: config,
+                    discovery: discovery
+                )
+                let session = self.makeSession(from: response, refreshTokenFallback: refreshToken)
+                try self.tokenStore.saveSession(session)
+                return session
+            } catch AuthCoordinatorError.refreshRejected(let reason) {
+                Logger.core.error("refreshSession: IdP permanently rejected token (\(reason)), clearing session")
+                try? self.tokenStore.clearSession()
+                self.session = nil
+                self.stateStorage = .sessionExpired
+                throw AuthCoordinatorError.sessionExpired
+            }
         }
 
         refreshTask = task
@@ -276,7 +287,13 @@ actor OIDCAuthCoordinator: AuthCoordinator {
             "client_id": config.oidcClientID,
             "code_verifier": verifier,
         ])
-        let (data, _) = try await urlSession.data(for: request)
+        let (data, response) = try await urlSession.data(for: request)
+        if let httpResponse = response as? HTTPURLResponse, !(200..<300).contains(httpResponse.statusCode) {
+            let oidcError = try? JSONDecoder().decode(OIDCErrorResponse.self, from: data)
+            let reason = oidcError?.error ?? "http_\(httpResponse.statusCode)"
+            Logger.core.error("tokenExchange: HTTP \(httpResponse.statusCode), error=\(reason)")
+            throw AuthCoordinatorError.refreshRejected(reason: reason)
+        }
         return try JSONDecoder().decode(OIDCTokenResponse.self, from: data)
     }
 
@@ -294,7 +311,13 @@ actor OIDCAuthCoordinator: AuthCoordinator {
             "refresh_token": refreshToken,
             "client_id": config.oidcClientID,
         ])
-        let (data, _) = try await urlSession.data(for: request)
+        let (data, response) = try await urlSession.data(for: request)
+        if let httpResponse = response as? HTTPURLResponse, !(200..<300).contains(httpResponse.statusCode) {
+            let oidcError = try? JSONDecoder().decode(OIDCErrorResponse.self, from: data)
+            let reason = oidcError?.error ?? "http_\(httpResponse.statusCode)"
+            Logger.core.error("tokenRefresh: HTTP \(httpResponse.statusCode), error=\(reason)")
+            throw AuthCoordinatorError.refreshRejected(reason: reason)
+        }
         return try JSONDecoder().decode(OIDCTokenResponse.self, from: data)
     }
 

@@ -44,3 +44,13 @@ nonisolated enum AuthState: Equatable, Sendable {
     case signedIn
     case sessionExpired
 }
+
+nonisolated struct OIDCErrorResponse: Decodable, Sendable {
+    let error: String
+    let errorDescription: String?
+
+    enum CodingKeys: String, CodingKey {
+        case error
+        case errorDescription = "error_description"
+    }
+}
