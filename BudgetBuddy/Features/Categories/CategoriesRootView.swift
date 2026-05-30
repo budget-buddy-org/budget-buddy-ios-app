@@ -153,11 +153,6 @@ private struct CategoryRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(category.name)
                     .font(.headline)
-                if let updatedAt = category.updatedAt {
-                    Text("Updated \(updatedAt, format: .dateTime.year().month().day())")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
             }
             if let budget = category.monthlyBudget {
                 Spacer()

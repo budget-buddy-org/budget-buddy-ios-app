@@ -86,7 +86,7 @@ nonisolated struct LiveCategoriesRepository: CategoriesRepository {
     func update(categoryId: UUID, name: String, monthlyBudget: Int64?) async throws -> BudgetBuddyContracts.Category {
         Logger.core.debug("categories.update: id=\(categoryId)")
         do {
-            return try await CategoriesAPI.replaceCategory(
+            return try await CategoriesAPI.updateCategory(
                 categoryId: categoryId,
                 categoryWrite: CategoryWrite(name: name, monthlyBudget: monthlyBudget),
                 apiConfiguration: client.apiConfiguration()
