@@ -134,6 +134,22 @@ final class RootCoordinator {
         Logger.core.info("rootCoordinator: signOut")
     }
 
+    func deleteAccount() async throws {
+        Logger.core.debug("rootCoordinator: deleteAccount")
+        do {
+            try await UsersAPI.deleteCurrentUser(
+                apiConfiguration: Container.shared.authenticatedContractsClient().apiConfiguration()
+            )
+        } catch {
+            Logger.core.error("rootCoordinator: deleteAccount failed — \(error)")
+            throw ErrorMapper().map(error)
+        }
+        await authCoordinator.signOut()
+        resetSignedInState()
+        sessionState = .signedOut
+        Logger.core.info("rootCoordinator: deleteAccount succeeded")
+    }
+
     func applyRuntimeEnvironmentOverrides(apiBaseURL: String, oidcIssuer: String) async throws {
         try runtimeEnvironmentStore.setOverrides(apiBaseURL: apiBaseURL, oidcIssuer: oidcIssuer)
         try await reloadRuntimeEnvironment(signOut: true)
