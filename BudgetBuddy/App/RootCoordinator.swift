@@ -25,6 +25,7 @@ final class RootCoordinator {
         case dashboard
         case transactions
         case categories
+        case charts
         case settings
 
         var id: String { rawValue }
@@ -37,6 +38,8 @@ final class RootCoordinator {
                 "Transactions"
             case .categories:
                 "Categories"
+            case .charts:
+                "Charts"
             case .settings:
                 "Settings"
             }
@@ -50,6 +53,8 @@ final class RootCoordinator {
                 "list.bullet.rectangle"
             case .categories:
                 "tag"
+            case .charts:
+                "chart.bar.xaxis"
             case .settings:
                 "gearshape"
             }

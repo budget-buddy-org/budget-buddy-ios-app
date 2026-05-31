@@ -1,0 +1,219 @@
+import SwiftUI
+import Charts
+import BudgetBuddyContracts
+
+// MARK: - Section wrapper
+
+struct ChartSection<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title)
+                .font(.headline)
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// MARK: - Summary cards
+
+struct SummaryCardsView: View {
+    let model: ChartsFeatureModel
+
+    private let columns = [GridItem(.flexible()), GridItem(.flexible())]
+
+    var body: some View {
+        LazyVGrid(columns: columns, spacing: 12) {
+            card("Income", value: model.totalIncome, tint: .green)
+            card("Expense", value: model.totalExpense, tint: .red)
+            card("Net", value: model.totalNet, tint: model.totalNet >= 0 ? .green : .red)
+            savingsCard
+        }
+    }
+
+    private func card(_ title: String, value: Int64, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(TransactionAmountFormatter.string(fromMinorUnits: value, currencyCode: model.displayCurrency))
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var savingsCard: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Savings Rate")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(model.savingsRate.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "—")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.primary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+    }
+}
+
+// MARK: - Category donut
+
+struct CategoryDonutChart: View {
+    let slices: [ChartsFeatureModel.CategorySlice]
+    let currency: String
+
+    var body: some View {
+        if slices.isEmpty {
+            emptyState
+        } else {
+            Chart(slices) { slice in
+                SectorMark(
+                    angle: .value("Amount", slice.total),
+                    innerRadius: .ratio(0.6),
+                    angularInset: 1.5
+                )
+                .cornerRadius(4)
+                .foregroundStyle(slice.color)
+            }
+            .chartLegend(position: .bottom, alignment: .leading)
+            .frame(height: 260)
+        }
+    }
+
+    private var emptyState: some View {
+        Text("No expenses in this period.")
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, minHeight: 120)
+    }
+}
+
+// MARK: - Income vs expense bars
+
+struct IncomeExpenseBarChart: View {
+    let data: [ChartsFeatureModel.MonthlyIncomeExpense]
+    let currency: String
+
+    var body: some View {
+        Chart {
+            ForEach(data) { entry in
+                BarMark(
+                    x: .value("Month", entry.month, unit: .month),
+                    y: .value("Income", entry.income)
+                )
+                .position(by: .value("Type", "Income"))
+                .foregroundStyle(.green)
+
+                BarMark(
+                    x: .value("Month", entry.month, unit: .month),
+                    y: .value("Expense", entry.expense)
+                )
+                .position(by: .value("Type", "Expense"))
+                .foregroundStyle(.red)
+            }
+        }
+        .chartForegroundStyleScale(["Income": Color.green, "Expense": Color.red])
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .month)) { value in
+                AxisValueLabel(format: .dateTime.month(.abbreviated))
+            }
+        }
+        .frame(height: 240)
+    }
+}
+
+// MARK: - Net balance line
+
+struct NetBalanceLineChart: View {
+    let points: [ChartsFeatureModel.NetBalancePoint]
+    let currency: String
+
+    var body: some View {
+        Chart(points) { point in
+            AreaMark(
+                x: .value("Date", point.date),
+                y: .value("Net", point.cumulativeNet)
+            )
+            .foregroundStyle(.blue.opacity(0.15))
+
+            LineMark(
+                x: .value("Date", point.date),
+                y: .value("Net", point.cumulativeNet)
+            )
+            .foregroundStyle(.blue)
+            .interpolationMethod(.monotone)
+        }
+        .frame(height: 240)
+    }
+}
+
+// MARK: - Top categories (horizontal bars)
+
+struct TopCategoriesBarChart: View {
+    let slices: [ChartsFeatureModel.CategorySlice]
+    let currency: String
+
+    private var top: [ChartsFeatureModel.CategorySlice] {
+        Array(slices.prefix(8))
+    }
+
+    var body: some View {
+        if top.isEmpty {
+            Text("No expenses in this period.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 120)
+        } else {
+            Chart(top) { slice in
+                BarMark(
+                    x: .value("Amount", slice.total),
+                    y: .value("Category", slice.name)
+                )
+                .foregroundStyle(slice.color)
+                .annotation(position: .trailing, alignment: .leading) {
+                    Text(TransactionAmountFormatter.string(fromMinorUnits: slice.total, currencyCode: currency))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .chartYAxis {
+                AxisMarks(preset: .aligned)
+            }
+            .frame(height: CGFloat(top.count) * 36 + 20)
+        }
+    }
+}
+
+// MARK: - Daily spending
+
+struct DailySpendingBarChart: View {
+    let data: [ChartsFeatureModel.DailySpending]
+    let currency: String
+
+    var body: some View {
+        if data.isEmpty {
+            Text("No spending in this period.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 120)
+        } else {
+            Chart(data) { entry in
+                BarMark(
+                    x: .value("Day", entry.day, unit: .day),
+                    y: .value("Expense", entry.expense)
+                )
+                .foregroundStyle(.orange)
+            }
+            .frame(height: 220)
+        }
+    }
+}
