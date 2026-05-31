@@ -12,6 +12,8 @@ struct AppSectionView: View {
             TransactionsRootView()
         case .categories:
             CategoriesRootView()
+        case .charts:
+            ChartsRootView()
         case .settings:
             SettingsRootView()
         }
