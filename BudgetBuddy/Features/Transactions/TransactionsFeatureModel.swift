@@ -188,7 +188,7 @@ final class TransactionsFeatureModel {
         await loadCategoriesIfNeeded()
         editorMode = .create
         editorDraft = TransactionDraft(
-            categoryId: categories.first?.id,
+            categoryId: nil,
             amountMinorUnits: nil,
             type: .expense,
             currency: defaultCurrencyCode,
