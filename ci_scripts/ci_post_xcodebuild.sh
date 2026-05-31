@@ -5,24 +5,29 @@
 set -ex
 
 echo "===== Xcode Cloud TestFlight Notes Debug ====="
+
+SCRIPT_DIR="${0:A:h}"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
 echo "PWD: $(pwd)"
+echo "SCRIPT_DIR: $SCRIPT_DIR"
+echo "REPO_ROOT: $REPO_ROOT"
 echo "CI_WORKSPACE: ${CI_WORKSPACE:-<not set>}"
 echo "CI_APP_STORE_SIGNED_APP_PATH: ${CI_APP_STORE_SIGNED_APP_PATH:-<not set>}"
-echo "Repository contents:"
-ls -la "${CI_WORKSPACE:-.}"
+echo "CI_XCODEBUILD_EXIT_CODE: ${CI_XCODEBUILD_EXIT_CODE:-<not set>}"
 
-TESTFLIGHT_DIR_PATH="${CI_WORKSPACE}/TestFlight"
-NOTES_FILE_PATH="${TESTFLIGHT_DIR_PATH}/WhatToTest.en-US.txt"
+TESTFLIGHT_DIR_PATH="$REPO_ROOT/TestFlight"
+NOTES_FILE_PATH="$TESTFLIGHT_DIR_PATH/WhatToTest.en-US.txt"
 
 echo "Target TestFlight dir: $TESTFLIGHT_DIR_PATH"
 echo "Target notes file: $NOTES_FILE_PATH"
 
-if [[ -d "$CI_APP_STORE_SIGNED_APP_PATH" ]]; then
+if [[ -d "${CI_APP_STORE_SIGNED_APP_PATH:-}" ]]; then
   echo "Signed app path exists. Creating TestFlight notes..."
 
   mkdir -p "$TESTFLIGHT_DIR_PATH"
 
-  git log -1 --pretty=format:"%B" > "$NOTES_FILE_PATH"
+  git -C "$REPO_ROOT" log -1 --pretty=format:"%B" > "$NOTES_FILE_PATH"
 
   echo ""
   echo "Created notes file:"
@@ -34,10 +39,10 @@ if [[ -d "$CI_APP_STORE_SIGNED_APP_PATH" ]]; then
 
   echo ""
   echo "Searching for WhatToTest files:"
-  find "$CI_WORKSPACE" -name "WhatToTest*" -print
+  find "$REPO_ROOT" -name "WhatToTest*" -print
 else
-  echo "CI_APP_STORE_SIGNED_APP_PATH does not exist:"
-  echo "$CI_APP_STORE_SIGNED_APP_PATH"
+  echo "CI_APP_STORE_SIGNED_APP_PATH does not exist or is not set:"
+  echo "${CI_APP_STORE_SIGNED_APP_PATH:-<not set>}"
   echo "Skipping TestFlight notes generation."
 fi
 
