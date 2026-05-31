@@ -4,6 +4,8 @@ import SwiftUI
 struct SettingsRootView: View {
     @Environment(RootCoordinator.self) private var coordinator
     @State private var model = SettingsFeatureModel()
+    @State private var showDeleteAccountConfirmation = false
+    @State private var deleteAccountError: String?
 
     var body: some View {
         @Bindable var model = model
@@ -60,6 +62,35 @@ struct SettingsRootView: View {
             }
 
             Section {
+                if coordinator.sessionState != .demo {
+                    Button(role: .destructive) {
+                        showDeleteAccountConfirmation = true
+                    } label: {
+                        HStack {
+                            Spacer()
+                            Text("Delete Account")
+                            Spacer()
+                        }
+                    }
+                    .confirmationDialog(
+                        "Delete Account?",
+                        isPresented: $showDeleteAccountConfirmation,
+                        titleVisibility: .visible
+                    ) {
+                        Button("Delete Account", role: .destructive) {
+                            Task {
+                                do {
+                                    try await coordinator.deleteAccount()
+                                } catch {
+                                    deleteAccountError = error.localizedDescription
+                                }
+                            }
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("This permanently deletes your account and all data. This action cannot be undone.")
+                    }
+                }
                 Button(role: .destructive) {
                     Task {
                         if coordinator.sessionState == .demo {
@@ -79,6 +110,12 @@ struct SettingsRootView: View {
         }
         .listStyle(.inset)
         .navigationTitle("Settings")
+        .alert(
+            "Delete Account Failed",
+            isPresented: Binding(get: { deleteAccountError != nil }, set: { if !$0 { deleteAccountError = nil } }),
+            actions: { Button("OK", role: .cancel) {} },
+            message: { Text(deleteAccountError ?? "") }
+        )
 #if os(macOS)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 #endif
