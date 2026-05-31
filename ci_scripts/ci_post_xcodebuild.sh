@@ -1,8 +1,6 @@
-#!/bin/zsh
+#!/bin/sh
 
 #  ci_post_xcodebuild.sh
-
-set -e
 
 if [[ -d "$CI_APP_STORE_SIGNED_APP_PATH" ]]; then
   TESTFLIGHT_DIR_PATH=../TestFlight
