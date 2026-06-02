@@ -108,7 +108,7 @@ struct SettingsRootView: View {
                 }
             }
         }
-        .listStyle(.inset)
+        .appListStyle()
         .navigationTitle("Settings")
         .alert(
             "Delete Account Failed",

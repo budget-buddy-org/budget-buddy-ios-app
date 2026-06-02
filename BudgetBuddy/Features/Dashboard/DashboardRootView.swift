@@ -99,7 +99,7 @@ struct DashboardRootView: View {
                         }
                     }
                 }
-                .listStyle(.inset)
+                .appListStyle()
             }
         }
     }

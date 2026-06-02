@@ -120,7 +120,7 @@ struct CategoriesRootView: View {
                     }
                 }
             }
-            .listStyle(.inset)
+            .appListStyle()
         }
     }
 

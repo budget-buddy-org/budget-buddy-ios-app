@@ -147,7 +147,7 @@ struct TransactionsRootView: View {
                     }
                 }
             }
-            .listStyle(.inset)
+            .appListStyle()
         }
     }
 
