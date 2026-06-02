@@ -80,6 +80,7 @@ final class TransactionsFeatureModel {
     private let categoriesRepository: CategoriesRepository
 
     private(set) var transactions: [BudgetBuddyContracts.Transaction] = []
+    private(set) var groupedTransactions: [TransactionDay] = []
     private(set) var categories: [BudgetBuddyContracts.Category] = []
     private(set) var viewState: ViewState = .idle
     private(set) var isRefreshing = false
@@ -109,33 +110,6 @@ final class TransactionsFeatureModel {
     var canLoadMore: Bool {
         guard let pageMeta else { return false }
         return Int64(transactions.count) < pageMeta.total
-    }
-
-    /// `transactions` grouped into consecutive calendar-day buckets, preserving the
-    /// active sort order (the server already sorts by date, so same-day items are
-    /// contiguous). Used to render the list in dated sections with daily totals.
-    var groupedTransactions: [TransactionDay] {
-        let calendar = Calendar.current
-        var days: [TransactionDay] = []
-        var currentDay: Date?
-        var bucket: [BudgetBuddyContracts.Transaction] = []
-
-        for transaction in transactions {
-            let day = calendar.startOfDay(for: transaction.date)
-            if day == currentDay {
-                bucket.append(transaction)
-            } else {
-                if let currentDay {
-                    days.append(TransactionDay(id: currentDay, transactions: bucket))
-                }
-                currentDay = day
-                bucket = [transaction]
-            }
-        }
-        if let currentDay {
-            days.append(TransactionDay(id: currentDay, transactions: bucket))
-        }
-        return days
     }
 
     var activeFilterSummary: String? {
@@ -192,19 +166,17 @@ final class TransactionsFeatureModel {
         await reload()
     }
 
-    func loadMoreIfNeeded(currentItem item: BudgetBuddyContracts.Transaction) async {
+    func loadMore() async {
         guard canLoadMore, !isLoadingMore, let pageMeta else { return }
-        guard item.id == transactions.last?.id else { return }
-
         isLoadingMore = true
         defer { isLoadingMore = false }
-
         do {
             let nextPage = pageMeta.page + 1
             Logger.UI.debug("transactions: loadMore page=\(nextPage)")
             let page = try await transactionsRepository.list(query: currentQuery(page: nextPage))
             transactions.append(contentsOf: page.items)
             self.pageMeta = page.meta
+            rebuildGroupedTransactions()
         } catch {
             Logger.UI.error("transactions: loadMore error — \(error)")
             if case .loaded = viewState {
@@ -295,6 +267,7 @@ final class TransactionsFeatureModel {
         Logger.UI.debug("transactions: confirmDelete id=\(transactionID)")
         let snapshot = transactions
         transactions.removeAll { $0.id == transactionID }
+        rebuildGroupedTransactions()
         if transactions.isEmpty {
             viewState = .loading
         }
@@ -305,6 +278,7 @@ final class TransactionsFeatureModel {
         } catch {
             Logger.UI.error("transactions: delete error — \(error)")
             transactions = snapshot
+            rebuildGroupedTransactions()
             viewState = snapshot.isEmpty ? .empty : .loaded
             editorErrorMessage = error.localizedDescription
         }
@@ -371,11 +345,35 @@ final class TransactionsFeatureModel {
     private func applyReload(_ page: PaginatedTransactions) {
         transactions = page.items
         pageMeta = page.meta
+        rebuildGroupedTransactions()
         if page.items.isEmpty {
             viewState = .empty
         } else {
             viewState = .loaded
         }
+    }
+
+    private func rebuildGroupedTransactions() {
+        let calendar = Calendar.current
+        var days: [TransactionDay] = []
+        var currentDay: Date?
+        var bucket: [BudgetBuddyContracts.Transaction] = []
+        for transaction in transactions {
+            let day = calendar.startOfDay(for: transaction.date)
+            if day == currentDay {
+                bucket.append(transaction)
+            } else {
+                if let currentDay {
+                    days.append(TransactionDay(id: currentDay, transactions: bucket))
+                }
+                currentDay = day
+                bucket = [transaction]
+            }
+        }
+        if let currentDay {
+            days.append(TransactionDay(id: currentDay, transactions: bucket))
+        }
+        groupedTransactions = days
     }
 
     private var searchTask: Task<Void, Never>?

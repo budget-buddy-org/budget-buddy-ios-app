@@ -134,9 +134,6 @@ struct TransactionsRootView: View {
                                     model.requestDelete(transactionID: transaction.id)
                                 }
                             )
-                            .task {
-                                await model.loadMoreIfNeeded(currentItem: transaction)
-                            }
                         }
                     } header: {
                         dayHeader(day)
@@ -154,6 +151,13 @@ struct TransactionsRootView: View {
                 }
             }
             .appListStyle()
+            .onScrollGeometryChange(for: Bool.self) { geo in
+                geo.contentOffset.y + geo.containerSize.height >= geo.contentSize.height - 300
+            } action: { _, isNearBottom in
+                if isNearBottom {
+                    Task { await model.loadMore() }
+                }
+            }
         }
     }
 
