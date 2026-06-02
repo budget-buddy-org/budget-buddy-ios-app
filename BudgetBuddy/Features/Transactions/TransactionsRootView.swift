@@ -213,37 +213,29 @@ private struct TransactionRow: View {
     let onDelete: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
-                        .font(.headline)
-                    if let categoryName {
-                        Text(categoryName)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                Spacer()
-
-                Text(TransactionAmountFormatter.string(fromMinorUnits: transaction.amount, currencyCode: transaction.currency))
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
                     .font(.headline)
-                    .foregroundStyle(AmountStyle.color(for: transaction.type))
-            }
-
-            HStack(spacing: 10) {
-                Label(
-                    transaction.type.rawValue.capitalized,
-                    systemImage: AmountStyle.directionIcon(for: transaction.type)
-                )
+                if let categoryName {
+                    Text(categoryName)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
                 if transaction.date > .now {
                     Label("Scheduled", systemImage: "clock")
+                        .font(.caption)
                         .foregroundStyle(.orange)
                 }
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
+
+            Spacer()
+
+            Text(signedAmount)
+                .font(.headline)
+                .monospacedDigit()
+                .foregroundStyle(AmountStyle.color(for: transaction.type))
+                .accessibilityLabel("\(transaction.type.rawValue.capitalized), \(amountText)")
         }
         .swipeActions {
             Button("Delete", role: .destructive, action: onDelete)
@@ -262,6 +254,20 @@ private struct TransactionRow: View {
             return trimmed
         }
         return transaction.type == .expense ? "Expense" : "Income"
+    }
+
+    /// Amount prefixed with a sign that conveys direction now that the explicit
+    /// income/expense label is gone: `+` for income, `-` for expense.
+    private var signedAmount: String {
+        let sign = transaction.type == .expense ? "-" : "+"
+        return sign + amountText
+    }
+
+    private var amountText: String {
+        TransactionAmountFormatter.string(
+            fromMinorUnits: transaction.amount,
+            currencyCode: transaction.currency
+        )
     }
 }
 
