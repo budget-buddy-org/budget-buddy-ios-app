@@ -77,7 +77,6 @@ final class TransactionsFeatureModel {
     private(set) var deleteConfirmationID: UUID?
     var editorDraft = TransactionDraft()
     private(set) var editorMode: EditorMode = .create
-    private(set) var didVerifyAuthenticatedListCall = false
 
     init(
         transactionsRepository: TransactionsRepository? = nil,
@@ -131,7 +130,6 @@ final class TransactionsFeatureModel {
         do {
             let page = try await transactionsRepository.list(query: currentQuery(page: 0))
             applyReload(page)
-            didVerifyAuthenticatedListCall = true
             Logger.UI.debug("transactions: loaded \(page.items.count) items")
         } catch {
             Logger.UI.error("transactions: reload error — \(error)")

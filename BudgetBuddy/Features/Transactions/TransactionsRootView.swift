@@ -153,22 +153,10 @@ struct TransactionsRootView: View {
 
     @ViewBuilder
     private var headerSection: some View {
-        Section {
-            VStack(alignment: .leading, spacing: 10) {
-                if let summary = model.activeFilterSummary {
-                    Label(summary, systemImage: "line.3.horizontal.decrease.circle.fill")
-                        .font(.subheadline)
-                } else {
-                    Text("All transactions")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-
-                if model.didVerifyAuthenticatedListCall {
-                    Label("Authenticated transactions list is active.", systemImage: "checkmark.shield")
-                        .font(.caption)
-                        .foregroundStyle(.green)
-                }
+        if let summary = model.activeFilterSummary {
+            Section {
+                Label(summary, systemImage: "line.3.horizontal.decrease.circle.fill")
+                    .font(.subheadline)
             }
         }
     }
