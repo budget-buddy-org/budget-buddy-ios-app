@@ -26,11 +26,13 @@ struct SummaryCardsView: View {
     private let columns = [GridItem(.flexible()), GridItem(.flexible())]
 
     var body: some View {
-        LazyVGrid(columns: columns, spacing: 12) {
-            card("Income", value: model.totalIncome, tint: AmountStyle.color(for: .income))
-            card("Expense", value: model.totalExpense, tint: AmountStyle.color(for: .expense))
-            card("Net", value: model.totalNet, tint: AmountStyle.netColor(model.totalNet))
-            savingsCard
+        GlassGroup(spacing: 12) {
+            LazyVGrid(columns: columns, spacing: 12) {
+                card("Income", value: model.totalIncome, tint: AmountStyle.color(for: .income))
+                card("Expense", value: model.totalExpense, tint: AmountStyle.color(for: .expense))
+                card("Net", value: model.totalNet, tint: AmountStyle.netColor(model.totalNet))
+                savingsCard
+            }
         }
     }
 
@@ -47,7 +49,7 @@ struct SummaryCardsView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+        .glassCard(cornerRadius: 12)
     }
 
     private var savingsCard: some View {
@@ -61,7 +63,7 @@ struct SummaryCardsView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+        .glassCard(cornerRadius: 12)
     }
 }
 
