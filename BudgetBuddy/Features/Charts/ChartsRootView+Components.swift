@@ -73,6 +73,23 @@ struct CategoryDonutChart: View {
     let slices: [ChartsFeatureModel.CategorySlice]
     let currency: String
 
+    @State private var selectedValue: Int64?
+
+    private var total: Int64 {
+        slices.reduce(0) { $0 + $1.total }
+    }
+
+    /// Maps the angular selection (a cumulative position along the ring) to a slice.
+    private var selectedSlice: ChartsFeatureModel.CategorySlice? {
+        guard let selectedValue else { return nil }
+        var cumulative: Int64 = 0
+        for slice in slices {
+            cumulative += slice.total
+            if selectedValue <= cumulative { return slice }
+        }
+        return nil
+    }
+
     var body: some View {
         if slices.isEmpty {
             emptyState
@@ -85,17 +102,43 @@ struct CategoryDonutChart: View {
                 )
                 .cornerRadius(4)
                 .foregroundStyle(slice.color)
+                .opacity(selectedSlice == nil || selectedSlice?.id == slice.id ? 1 : 0.35)
+                .accessibilityLabel(slice.name)
+                .accessibilityValue(TransactionAmountFormatter.string(fromMinorUnits: slice.total, currencyCode: currency))
             }
+            .chartAngleSelection(value: $selectedValue)
             .chartLegend(position: .bottom, alignment: .leading)
+            .chartBackground { _ in
+                centerLabel
+            }
+            .animation(.smooth, value: selectedSlice?.id)
             .frame(height: 260)
         }
     }
 
+    private var centerLabel: some View {
+        VStack(spacing: 2) {
+            Text(selectedSlice?.name ?? "Total Spent")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Text(TransactionAmountFormatter.string(fromMinorUnits: selectedSlice?.total ?? total, currencyCode: currency))
+                .font(.headline)
+                .monospacedDigit()
+                .contentTransition(.numericText())
+        }
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityHidden(true)
+    }
+
     private var emptyState: some View {
-        Text("No expenses in this period.")
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, minHeight: 120)
+        ContentUnavailableView(
+            "No Spending",
+            systemImage: "chart.pie",
+            description: Text("No expenses in this period.")
+        )
+        .frame(minHeight: 200)
     }
 }
 
