@@ -190,13 +190,19 @@ private struct SummaryTotalsRow: View {
 
     private func supportingColumn(_ title: String, value: Int64, type: TransactionType) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Label(title, systemImage: AmountStyle.directionIcon(for: type))
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                Image(systemName: AmountStyle.directionIcon(for: type))
+                    .imageScale(.small)
+                    .foregroundStyle(AmountStyle.summaryColor(for: type))
+                    .accessibilityHidden(true)
+                Text(title)
+                    .foregroundStyle(.secondary)
+            }
+            .font(.caption)
             Text(formatted(value, currency: summary.currency))
                 .font(.headline)
                 .monospacedDigit()
-                .foregroundStyle(AmountStyle.color(for: type))
+                .foregroundStyle(AmountStyle.summaryColor(for: type))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

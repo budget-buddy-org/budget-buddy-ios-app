@@ -1,17 +1,26 @@
 import SwiftUI
 import BudgetBuddyContracts
 
-/// Centralized color rule for monetary amounts across the app.
+/// Centralized color rules for monetary amounts across the app.
 ///
-/// The rule, applied everywhere amounts are shown (Transactions, Dashboard, Charts):
-/// - **Income** amounts are green.
-/// - **Expense** amounts are neutral (`.primary`), keeping long lists calm.
-/// - **Red** is reserved exclusively for net-negative totals.
+/// Three contexts, each with its own rule:
+/// - **Rows / long lists** (`color(for:)`): income green, expense neutral
+///   (`.primary`) — keeps dense lists calm and reserves red for emphasis.
+/// - **Summary headlines** (`summaryColor(for:)`): income green, expense red —
+///   high-emphasis totals on the Dashboard, matching the web app.
+/// - **Signed net totals** (`netColor(_:)`): red when negative, otherwise green.
 enum AmountStyle {
 
-    /// Foreground color for a single transaction or category amount of the given type.
+    /// Foreground color for a single transaction or category amount in a row or
+    /// list, where expenses stay neutral to keep dense lists calm.
     static func color(for type: TransactionType) -> Color {
         type == .income ? .green : .primary
+    }
+
+    /// Foreground color for an income/expense headline in a summary, where both
+    /// directions are emphasized: income green, expense red (web-app parity).
+    static func summaryColor(for type: TransactionType) -> Color {
+        type == .income ? .green : .red
     }
 
     /// SF Symbol conveying the direction of money flow for the given type:
