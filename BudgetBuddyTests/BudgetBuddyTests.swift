@@ -182,8 +182,8 @@ private struct StubCategoriesRepository: CategoriesRepository {
     func fetchPage(_ page: Int) async throws -> PaginatedCategories { .preview }
     func fetchAll() async throws -> [BudgetBuddyContracts.Category] { [] }
     func get(categoryId: UUID) async throws -> BudgetBuddyContracts.Category { .previewGroceries }
-    func create(name: String) async throws -> BudgetBuddyContracts.Category { .previewGroceries }
-    func update(categoryId: UUID, name: String) async throws -> BudgetBuddyContracts.Category { .previewGroceries }
+    func create(name: String, monthlyBudget _: Int64?) async throws -> BudgetBuddyContracts.Category { .previewGroceries }
+    func update(categoryId: UUID, name: String, monthlyBudget _: Int64?) async throws -> BudgetBuddyContracts.Category { .previewGroceries }
     func delete(categoryId: UUID) async throws {}
 }
 
