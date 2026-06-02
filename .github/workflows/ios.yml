@@ -7,7 +7,9 @@ on:
 jobs:
   build:
     name: Build BudgetBuddy Dev on any available iPhone simulator
-    runs-on: macos-latest
+    # macos-26 ships Xcode 26 (iOS 26 SDK). macos-latest currently tops out at
+    # Xcode 16.4 / iOS 18.5 SDK, which cannot compile the app's iOS 26.0 target.
+    runs-on: macos-26
 
     env:
       scheme: BudgetBuddy Dev
