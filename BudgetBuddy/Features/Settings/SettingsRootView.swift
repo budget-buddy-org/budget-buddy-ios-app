@@ -90,6 +90,7 @@ struct SettingsRootView: View {
                     } message: {
                         Text("This permanently deletes your account and all data. This action cannot be undone.")
                     }
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                 }
                 Button(role: .destructive) {
                     Task {
@@ -106,9 +107,10 @@ struct SettingsRootView: View {
                         Spacer()
                     }
                 }
+                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
             }
         }
-        .listStyle(.inset)
+        .appListStyle()
         .navigationTitle("Settings")
         .alert(
             "Delete Account Failed",

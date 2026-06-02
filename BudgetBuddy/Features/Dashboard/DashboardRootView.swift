@@ -75,7 +75,7 @@ struct DashboardRootView: View {
                     if !summary.breakdowns.isEmpty {
                         Section("By Category") {
                             ForEach(summary.breakdowns) { breakdown in
-                                CategoryBreakdownRow(breakdown: breakdown) {
+                                CategoryBreakdownRow(breakdown: breakdown, currency: summary.currency) {
                                     drillDown(to: breakdown, summary: summary)
                                 }
                             }
@@ -99,7 +99,7 @@ struct DashboardRootView: View {
                         }
                     }
                 }
-                .listStyle(.inset)
+                .appListStyle()
             }
         }
     }
@@ -164,44 +164,51 @@ private struct SummaryTotalsRow: View {
     let summary: DashboardSummary
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Label("Expenses", systemImage: "arrow.up.circle")
-                    .foregroundStyle(.red)
-                Spacer()
-                Text(formatted(summary.totalExpense, currency: summary.currency))
-                    .foregroundStyle(.red)
-                    .monospacedDigit()
-            }
-            HStack {
-                Label("Income", systemImage: "arrow.down.circle")
-                    .foregroundStyle(.green)
-                Spacer()
-                Text(formatted(summary.totalIncome, currency: summary.currency))
-                    .foregroundStyle(.green)
-                    .monospacedDigit()
-            }
-            Divider()
-            HStack {
+        let net = summary.totalIncome - summary.totalExpense
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text("Net")
-                    .fontWeight(.semibold)
-                Spacer()
-                let net = summary.totalIncome - summary.totalExpense
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                 Text(formatted(net, currency: summary.currency))
-                    .fontWeight(.semibold)
-                    .foregroundStyle(net >= 0 ? .green : .red)
+                    .font(.largeTitle.weight(.bold))
                     .monospacedDigit()
+                    .foregroundStyle(AmountStyle.netColor(net))
             }
+
+            HStack(alignment: .top, spacing: 12) {
+                supportingColumn("Expenses", value: summary.totalExpense, type: .expense)
+                Divider()
+                supportingColumn("Income", value: summary.totalIncome, type: .income)
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .font(.subheadline)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func supportingColumn(_ title: String, value: Int64, type: TransactionType) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Image(systemName: AmountStyle.directionIcon(for: type))
+                    .imageScale(.small)
+                    .foregroundStyle(AmountStyle.summaryColor(for: type))
+                    .accessibilityHidden(true)
+                Text(title)
+                    .foregroundStyle(.secondary)
+            }
+            .font(.caption)
+            Text(formatted(value, currency: summary.currency))
+                .font(.headline)
+                .monospacedDigit()
+                .foregroundStyle(AmountStyle.summaryColor(for: type))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func formatted(_ minorUnits: Int64, currency: String) -> String {
-        let value = Double(minorUnits) / 100.0
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.currencyCode = currency
-        return formatter.string(from: NSNumber(value: value)) ?? "\(currency) \(value)"
+        TransactionAmountFormatter.string(fromMinorUnits: minorUnits, currencyCode: currency)
     }
 }
 
@@ -233,46 +240,42 @@ private struct RecentTransactionRow: View {
             Spacer()
             Text(formattedAmount)
                 .font(.subheadline.monospacedDigit())
-                .foregroundStyle(transaction.type == .expense ? .red : .green)
+                .foregroundStyle(AmountStyle.color(for: transaction.type))
         }
     }
 
     private var formattedAmount: String {
-        let value = Double(transaction.amount) / 100.0
         let sign = transaction.type == .expense ? "-" : "+"
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.currencyCode = transaction.currency
-        return sign + (formatter.string(from: NSNumber(value: value)) ?? "\(value)")
+        let amount = TransactionAmountFormatter.string(
+            fromMinorUnits: transaction.amount,
+            currencyCode: transaction.currency
+        )
+        return sign + amount
     }
 }
 
 private struct CategoryBreakdownRow: View {
     let breakdown: DashboardSummary.CategoryBreakdown
+    let currency: String
     let onTap: () -> Void
 
     var body: some View {
         Button(action: onTap) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(breakdown.categoryName)
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                    Text(typeLabel)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
+            HStack(spacing: 12) {
+                Text(breakdown.categoryName)
+                    .font(.body)
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 2) {
                     if breakdown.totalExpense > 0 {
                         Text(formattedMinor(breakdown.totalExpense))
-                            .foregroundStyle(.red)
+                            .foregroundStyle(AmountStyle.color(for: .expense))
                             .monospacedDigit()
                             .font(.subheadline)
                     }
                     if breakdown.totalIncome > 0 {
                         Text(formattedMinor(breakdown.totalIncome))
-                            .foregroundStyle(.green)
+                            .foregroundStyle(AmountStyle.color(for: .income))
                             .monospacedDigit()
                             .font(.subheadline)
                     }
@@ -285,19 +288,8 @@ private struct CategoryBreakdownRow: View {
         .buttonStyle(.plain)
     }
 
-    private var typeLabel: String {
-        if breakdown.totalExpense > 0 && breakdown.totalIncome > 0 { return "Expense & Income" }
-        if breakdown.totalExpense > 0 { return "Expense" }
-        return "Income"
-    }
-
     private func formattedMinor(_ minor: Int64) -> String {
-        let value = Double(minor) / 100.0
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.minimumFractionDigits = 2
-        formatter.maximumFractionDigits = 2
-        return formatter.string(from: NSNumber(value: value)) ?? "\(value)"
+        TransactionAmountFormatter.string(fromMinorUnits: minor, currencyCode: currency)
     }
 }
 

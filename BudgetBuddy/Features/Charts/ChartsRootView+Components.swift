@@ -26,11 +26,13 @@ struct SummaryCardsView: View {
     private let columns = [GridItem(.flexible()), GridItem(.flexible())]
 
     var body: some View {
-        LazyVGrid(columns: columns, spacing: 12) {
-            card("Income", value: model.totalIncome, tint: .green)
-            card("Expense", value: model.totalExpense, tint: .red)
-            card("Net", value: model.totalNet, tint: model.totalNet >= 0 ? .green : .red)
-            savingsCard
+        GlassGroup(spacing: 12) {
+            LazyVGrid(columns: columns, spacing: 12) {
+                card("Income", value: model.totalIncome, tint: AmountStyle.color(for: .income))
+                card("Expense", value: model.totalExpense, tint: AmountStyle.color(for: .expense))
+                card("Net", value: model.totalNet, tint: AmountStyle.netColor(model.totalNet))
+                savingsCard
+            }
         }
     }
 
@@ -47,7 +49,7 @@ struct SummaryCardsView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+        .glassCard(cornerRadius: 12)
     }
 
     private var savingsCard: some View {
@@ -61,7 +63,7 @@ struct SummaryCardsView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+        .glassCard(cornerRadius: 12)
     }
 }
 
@@ -70,6 +72,23 @@ struct SummaryCardsView: View {
 struct CategoryDonutChart: View {
     let slices: [ChartsFeatureModel.CategorySlice]
     let currency: String
+
+    @State private var selectedValue: Int64?
+
+    private var total: Int64 {
+        slices.reduce(0) { $0 + $1.total }
+    }
+
+    /// Maps the angular selection (a cumulative position along the ring) to a slice.
+    private var selectedSlice: ChartsFeatureModel.CategorySlice? {
+        guard let selectedValue else { return nil }
+        var cumulative: Int64 = 0
+        for slice in slices {
+            cumulative += slice.total
+            if selectedValue <= cumulative { return slice }
+        }
+        return nil
+    }
 
     var body: some View {
         if slices.isEmpty {
@@ -83,17 +102,43 @@ struct CategoryDonutChart: View {
                 )
                 .cornerRadius(4)
                 .foregroundStyle(slice.color)
+                .opacity(selectedSlice == nil || selectedSlice?.id == slice.id ? 1 : 0.35)
+                .accessibilityLabel(slice.name)
+                .accessibilityValue(TransactionAmountFormatter.string(fromMinorUnits: slice.total, currencyCode: currency))
             }
+            .chartAngleSelection(value: $selectedValue)
             .chartLegend(position: .bottom, alignment: .leading)
+            .chartBackground { _ in
+                centerLabel
+            }
+            .animation(.smooth, value: selectedSlice?.id)
             .frame(height: 260)
         }
     }
 
+    private var centerLabel: some View {
+        VStack(spacing: 2) {
+            Text(selectedSlice?.name ?? "Total Spent")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Text(TransactionAmountFormatter.string(fromMinorUnits: selectedSlice?.total ?? total, currencyCode: currency))
+                .font(.headline)
+                .monospacedDigit()
+                .contentTransition(.numericText())
+        }
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityHidden(true)
+    }
+
     private var emptyState: some View {
-        Text("No expenses in this period.")
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, minHeight: 120)
+        ContentUnavailableView(
+            "No Spending",
+            systemImage: "chart.pie",
+            description: Text("No expenses in this period.")
+        )
+        .frame(minHeight: 200)
     }
 }
 

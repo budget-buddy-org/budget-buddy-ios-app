@@ -34,10 +34,10 @@ struct AppShellView: View {
     private var offlineBanner: some View {
         Label("No Internet Connection", systemImage: "wifi.slash")
             .font(.footnote.weight(.medium))
-            .foregroundStyle(.white)
+            .foregroundStyle(.primary)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .background(Color.secondary, in: Capsule())
+            .glassCapsule()
             .padding(.bottom, 8)
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .animation(.spring(duration: 0.3), value: coordinator.connectivityMonitor.isConnected)

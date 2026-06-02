@@ -48,11 +48,7 @@ struct SignInPlaceholderView: View {
                 applyDescription: "Enter full URLs for the API and OIDC issuer. Applying changes resets any current session."
             )
         }
-#if os(iOS)
-        .listStyle(.insetGrouped)
-#else
-        .listStyle(.inset)
-#endif
+        .appListStyle()
         .frame(maxWidth: 520, alignment: .leading)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

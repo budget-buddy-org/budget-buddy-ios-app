@@ -11,21 +11,8 @@ struct RuntimeEnvironmentEditorView: View {
         @Bindable var model = model
 
         Section("Server Configuration") {
-            TextField("API Base URL", text: $model.apiBaseURL)
-#if os(iOS)
-                .textInputAutocapitalization(.never)
-                .keyboardType(.URL)
-                .autocorrectionDisabled()
-                .textContentType(.URL)
-#endif
-
-            TextField("OIDC Issuer", text: $model.oidcIssuer)
-#if os(iOS)
-                .textInputAutocapitalization(.never)
-                .keyboardType(.URL)
-                .autocorrectionDisabled()
-                .textContentType(.URL)
-#endif
+            urlField("API Base URL", placeholder: "Required", text: $model.apiBaseURL)
+            urlField("OIDC Issuer", placeholder: "Required", text: $model.oidcIssuer)
 
             if let message = model.errorMessage {
                 Text(message)
@@ -51,6 +38,27 @@ struct RuntimeEnvironmentEditorView: View {
         }
         .onChange(of: coordinator.dependencies?.runtimeConfig) { _, newValue in
             model.sync(from: newValue)
+        }
+    }
+
+    /// A labeled URL field: a persistent caption above a monospaced text field
+    /// that middle-truncates long URLs instead of wrapping or hiding the label.
+    @ViewBuilder
+    private func urlField(_ title: String, placeholder: String, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            TextField(placeholder, text: text)
+                .font(.callout.monospaced())
+                .lineLimit(1)
+                .truncationMode(.middle)
+#if os(iOS)
+                .textInputAutocapitalization(.never)
+                .keyboardType(.URL)
+                .autocorrectionDisabled()
+                .textContentType(.URL)
+#endif
         }
     }
 
