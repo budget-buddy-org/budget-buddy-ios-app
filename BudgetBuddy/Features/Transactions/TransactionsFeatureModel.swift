@@ -56,6 +56,26 @@ final class TransactionsFeatureModel {
         var isDefault: Bool { self == .default }
     }
 
+    /// A single calendar day's worth of transactions, used to render the list in
+    /// date-grouped sections with a per-day total.
+    struct TransactionDay: Identifiable {
+        /// Start of the day — stable, unique identity for `ForEach`.
+        let id: Date
+        let transactions: [BudgetBuddyContracts.Transaction]
+
+        /// Net change for the day in minor units (income positive, expense negative).
+        var net: Int64 {
+            transactions.reduce(0) { $0 + ($1.type == .income ? $1.amount : -$1.amount) }
+        }
+
+        /// The shared currency for the day, or `nil` when the day mixes currencies
+        /// (in which case a single net total would be meaningless).
+        var currency: String? {
+            let currencies = Set(transactions.map(\.currency))
+            return currencies.count == 1 ? currencies.first : nil
+        }
+    }
+
     private let transactionsRepository: TransactionsRepository
     private let categoriesRepository: CategoriesRepository
 
@@ -89,6 +109,33 @@ final class TransactionsFeatureModel {
     var canLoadMore: Bool {
         guard let pageMeta else { return false }
         return Int64(transactions.count) < pageMeta.total
+    }
+
+    /// `transactions` grouped into consecutive calendar-day buckets, preserving the
+    /// active sort order (the server already sorts by date, so same-day items are
+    /// contiguous). Used to render the list in dated sections with daily totals.
+    var groupedTransactions: [TransactionDay] {
+        let calendar = Calendar.current
+        var days: [TransactionDay] = []
+        var currentDay: Date?
+        var bucket: [BudgetBuddyContracts.Transaction] = []
+
+        for transaction in transactions {
+            let day = calendar.startOfDay(for: transaction.date)
+            if day == currentDay {
+                bucket.append(transaction)
+            } else {
+                if let currentDay {
+                    days.append(TransactionDay(id: currentDay, transactions: bucket))
+                }
+                currentDay = day
+                bucket = [transaction]
+            }
+        }
+        if let currentDay {
+            days.append(TransactionDay(id: currentDay, transactions: bucket))
+        }
+        return days
     }
 
     var activeFilterSummary: String? {

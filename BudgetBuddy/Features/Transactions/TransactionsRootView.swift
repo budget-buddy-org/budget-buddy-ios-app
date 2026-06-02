@@ -119,26 +119,32 @@ struct TransactionsRootView: View {
                     }
                 }
 
-                Section {
-                    ForEach(model.transactions) { transaction in
-                        TransactionRow(
-                            transaction: transaction,
-                            categoryName: model.categoryName(for: transaction),
-                            onEdit: {
-                                Task {
-                                    await model.presentEdit(transactionID: transaction.id)
+                ForEach(model.groupedTransactions) { day in
+                    Section {
+                        ForEach(day.transactions) { transaction in
+                            TransactionRow(
+                                transaction: transaction,
+                                categoryName: model.categoryName(for: transaction),
+                                onEdit: {
+                                    Task {
+                                        await model.presentEdit(transactionID: transaction.id)
+                                    }
+                                },
+                                onDelete: {
+                                    model.requestDelete(transactionID: transaction.id)
                                 }
-                            },
-                            onDelete: {
-                                model.requestDelete(transactionID: transaction.id)
+                            )
+                            .task {
+                                await model.loadMoreIfNeeded(currentItem: transaction)
                             }
-                        )
-                        .task {
-                            await model.loadMoreIfNeeded(currentItem: transaction)
                         }
+                    } header: {
+                        dayHeader(day)
                     }
+                }
 
-                    if model.isLoadingMore {
+                if model.isLoadingMore {
+                    Section {
                         HStack {
                             Spacer()
                             ProgressView()
@@ -159,6 +165,26 @@ struct TransactionsRootView: View {
                     .font(.subheadline)
             }
         }
+    }
+
+    private func dayHeader(_ day: TransactionsFeatureModel.TransactionDay) -> some View {
+        HStack {
+            Text(dayLabel(day.id))
+            Spacer()
+            if let currency = day.currency {
+                Text(TransactionAmountFormatter.string(fromMinorUnits: day.net, currencyCode: currency))
+                    .foregroundStyle(AmountStyle.netColor(day.net))
+                    .monospacedDigit()
+            }
+        }
+        .textCase(nil)
+    }
+
+    private func dayLabel(_ date: Date) -> String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) { return "Today" }
+        if calendar.isDateInYesterday(date) { return "Yesterday" }
+        return date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year())
     }
 
     private var deleteDialogBinding: Binding<Bool> {
@@ -212,9 +238,6 @@ private struct TransactionRow: View {
                     Image(systemName: "clock")
                         .accessibilityLabel("Scheduled")
                 }
-                Spacer()
-                Text(transaction.date, format: .dateTime.year().month().day())
-                    .foregroundStyle(.secondary)
             }
             .font(.caption)
             .foregroundStyle(.secondary)
