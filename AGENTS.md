@@ -137,6 +137,54 @@ Open tasks (from `Docs/05-tasks-backlog.md`):
 
 ---
 
+## Commit Message Convention
+
+Prefix every commit with one or more brackets indicating the component (and optionally the platform and change type):
+
+```
+[Component] Short description
+[fix][Component] Short description
+[iOS][Component] Short description
+[iOS][fix][Component] Short description
+```
+
+**Component tags** (pick the most specific):
+
+| Tag | Use for |
+|---|---|
+| `[Dashboard]` | `Features/Dashboard/` |
+| `[Transactions]` | `Features/Transactions/` |
+| `[Categories]` | `Features/Categories/` |
+| `[Settings]` | `Features/Settings/` |
+| `[Auth]` | `Infrastructure/Auth/` |
+| `[API]` | `Infrastructure/API/` |
+| `[Core]` | Infrastructure, DI, bootstrap, repositories |
+| `[UI]` | `SharedUI/`, design tokens, reusable components |
+| `[Tests]` | `BudgetBuddyTests/`, `BudgetBuddyUITests/` |
+| `[CI]` | `.github/`, `ci_scripts/`, build config |
+
+**Platform tags** — add only when the change is platform-specific:
+
+- `[iOS]` — iOS-only code path
+- `[macOS]` — macOS-only code path
+
+**Type tags** — add `[fix]` for bug fixes. Omit for features, refactors, and docs (the description conveys intent).
+
+**Examples:**
+
+```
+[Transactions] Cache groupedTransactions as stored property
+[fix][Transactions] Restore snapshot on delete failure
+[iOS][Dashboard] Hide net-worth card on compact width
+[fix][Core] Deduplicate concurrent token refresh calls
+[UI] Add AppSectionView header style
+[CI] Bump Xcode version to 16.3
+```
+
+Multiple components in one commit: list all that apply — `[Transactions][Categories]`.
+
+---
+
 ## Testing
 
 - `BudgetBuddyTests/` — unit tests
