@@ -164,36 +164,41 @@ private struct SummaryTotalsRow: View {
     let summary: DashboardSummary
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Label("Expenses", systemImage: "arrow.up.circle")
-                    .foregroundStyle(AmountStyle.color(for: .expense))
-                Spacer()
-                Text(formatted(summary.totalExpense, currency: summary.currency))
-                    .foregroundStyle(AmountStyle.color(for: .expense))
-                    .monospacedDigit()
-            }
-            HStack {
-                Label("Income", systemImage: "arrow.down.circle")
-                    .foregroundStyle(AmountStyle.color(for: .income))
-                Spacer()
-                Text(formatted(summary.totalIncome, currency: summary.currency))
-                    .foregroundStyle(AmountStyle.color(for: .income))
-                    .monospacedDigit()
-            }
-            Divider()
-            HStack {
+        let net = summary.totalIncome - summary.totalExpense
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text("Net")
-                    .fontWeight(.semibold)
-                Spacer()
-                let net = summary.totalIncome - summary.totalExpense
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                 Text(formatted(net, currency: summary.currency))
-                    .fontWeight(.semibold)
-                    .foregroundStyle(AmountStyle.netColor(net))
+                    .font(.largeTitle.weight(.bold))
                     .monospacedDigit()
+                    .foregroundStyle(AmountStyle.netColor(net))
             }
+
+            HStack(alignment: .top, spacing: 12) {
+                supportingColumn("Expenses", value: summary.totalExpense, type: .expense)
+                Divider()
+                supportingColumn("Income", value: summary.totalIncome, type: .income)
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .font(.subheadline)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func supportingColumn(_ title: String, value: Int64, type: TransactionType) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(title, systemImage: type == .expense ? "arrow.up.circle" : "arrow.down.circle")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(formatted(value, currency: summary.currency))
+                .font(.headline)
+                .monospacedDigit()
+                .foregroundStyle(AmountStyle.color(for: type))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func formatted(_ minorUnits: Int64, currency: String) -> String {
@@ -250,16 +255,11 @@ private struct CategoryBreakdownRow: View {
 
     var body: some View {
         Button(action: onTap) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(breakdown.categoryName)
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                    Text(typeLabel)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
+            HStack(spacing: 12) {
+                Text(breakdown.categoryName)
+                    .font(.body)
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 2) {
                     if breakdown.totalExpense > 0 {
                         Text(formattedMinor(breakdown.totalExpense))
@@ -280,12 +280,6 @@ private struct CategoryBreakdownRow: View {
             }
         }
         .buttonStyle(.plain)
-    }
-
-    private var typeLabel: String {
-        if breakdown.totalExpense > 0 && breakdown.totalIncome > 0 { return "Expense & Income" }
-        if breakdown.totalExpense > 0 { return "Expense" }
-        return "Income"
     }
 
     private func formattedMinor(_ minor: Int64) -> String {
