@@ -190,7 +190,7 @@ private struct SummaryTotalsRow: View {
 
     private func supportingColumn(_ title: String, value: Int64, type: TransactionType) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Label(title, systemImage: type == .expense ? "arrow.up.circle" : "arrow.down.circle")
+            Label(title, systemImage: AmountStyle.directionIcon(for: type))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Text(formatted(value, currency: summary.currency))

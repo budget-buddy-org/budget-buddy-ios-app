@@ -173,7 +173,7 @@ struct TransactionsRootView: View {
             Spacer()
             if let currency = day.currency {
                 Text(TransactionAmountFormatter.string(fromMinorUnits: day.net, currencyCode: currency))
-                    .foregroundStyle(AmountStyle.netColor(day.net))
+                    .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
         }
@@ -232,11 +232,14 @@ private struct TransactionRow: View {
                     .foregroundStyle(AmountStyle.color(for: transaction.type))
             }
 
-            HStack {
-                Label(transaction.type.rawValue.capitalized, systemImage: transaction.type == .expense ? "arrow.up.circle" : "arrow.down.circle")
+            HStack(spacing: 10) {
+                Label(
+                    transaction.type.rawValue.capitalized,
+                    systemImage: AmountStyle.directionIcon(for: transaction.type)
+                )
                 if transaction.date > .now {
-                    Image(systemName: "clock")
-                        .accessibilityLabel("Scheduled")
+                    Label("Scheduled", systemImage: "clock")
+                        .foregroundStyle(.orange)
                 }
             }
             .font(.caption)
