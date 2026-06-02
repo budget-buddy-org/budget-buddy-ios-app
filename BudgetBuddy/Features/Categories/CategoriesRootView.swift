@@ -178,12 +178,7 @@ private struct CategoryRow: View {
     }
 
     private func formattedBudget(_ minorUnits: Int64) -> String {
-        let value = Double(minorUnits) / 100.0
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.minimumFractionDigits = 2
-        formatter.maximumFractionDigits = 2
-        return formatter.string(from: NSNumber(value: value)) ?? "\(value)"
+        TransactionAmountFormatter.decimalString(fromMinorUnits: minorUnits)
     }
 }
 

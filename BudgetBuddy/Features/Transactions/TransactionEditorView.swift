@@ -146,8 +146,7 @@ struct TransactionEditorView: View {
                     model.editorDraft.currency = "USD"
                 }
                 amountText = TransactionAmountFormatter.editableString(
-                    fromMinorUnits: model.editorDraft.amountMinorUnits,
-                    currencyCode: model.editorDraft.currency
+                    fromMinorUnits: model.editorDraft.amountMinorUnits
                 )
                 let calendar = Calendar.current
                 let today = calendar.startOfDay(for: .now)

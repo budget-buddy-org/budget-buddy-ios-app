@@ -61,8 +61,7 @@ struct CategoryEditorView: View {
             }
             .onAppear {
                 budgetText = TransactionAmountFormatter.editableString(
-                    fromMinorUnits: model.editorDraft.monthlyBudget,
-                    currencyCode: Locale.current.currency?.identifier ?? "USD"
+                    fromMinorUnits: model.editorDraft.monthlyBudget
                 )
             }
         }

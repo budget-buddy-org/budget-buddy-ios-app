@@ -4,7 +4,7 @@ enum TransactionAmountFormatter {
     private static let scale: Decimal = 100
 
     static func string(fromMinorUnits amount: Int64, currencyCode: String) -> String {
-        let number = NSDecimalNumber(decimal: Decimal(amount) / scale)
+        let number = decimalNumber(fromMinorUnits: amount)
         let formatter = NumberFormatter()
         formatter.numberStyle = .currency
         formatter.currencyCode = currencyCode
@@ -12,15 +12,18 @@ enum TransactionAmountFormatter {
         return formatter.string(from: number) ?? "\(currencyCode) \(number.stringValue)"
     }
 
-    static func editableString(fromMinorUnits amount: Int64?, currencyCode: String) -> String {
+    /// Formats minor units as a plain decimal (two fraction digits, no currency symbol).
+    /// Use for values that carry no currency context, e.g. category monthly budgets.
+    static func decimalString(fromMinorUnits amount: Int64) -> String {
+        let number = decimalNumber(fromMinorUnits: amount)
+        return decimalFormatter().string(from: number) ?? number.stringValue
+    }
+
+    static func editableString(fromMinorUnits amount: Int64?) -> String {
         guard let amount else { return "" }
-        let number = NSDecimalNumber(decimal: Decimal(amount) / scale)
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
+        let number = decimalNumber(fromMinorUnits: amount)
+        let formatter = decimalFormatter()
         formatter.generatesDecimalNumbers = true
-        formatter.minimumFractionDigits = 2
-        formatter.maximumFractionDigits = 2
-        formatter.locale = .current
         return formatter.string(from: number) ?? number.stringValue
     }
 
@@ -40,5 +43,20 @@ enum TransactionAmountFormatter {
 
         let scaled = number.multiplying(by: NSDecimalNumber(decimal: scale))
         return scaled.int64Value
+    }
+
+    /// Converts integer minor units (e.g. cents) to a decimal major-unit value.
+    /// Single source of truth for the minor-units invariant used across the app.
+    private static func decimalNumber(fromMinorUnits amount: Int64) -> NSDecimalNumber {
+        NSDecimalNumber(decimal: Decimal(amount) / scale)
+    }
+
+    private static func decimalFormatter() -> NumberFormatter {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.minimumFractionDigits = 2
+        formatter.maximumFractionDigits = 2
+        formatter.locale = .current
+        return formatter
     }
 }

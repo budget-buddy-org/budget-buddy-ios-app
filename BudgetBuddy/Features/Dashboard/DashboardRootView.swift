@@ -75,7 +75,7 @@ struct DashboardRootView: View {
                     if !summary.breakdowns.isEmpty {
                         Section("By Category") {
                             ForEach(summary.breakdowns) { breakdown in
-                                CategoryBreakdownRow(breakdown: breakdown) {
+                                CategoryBreakdownRow(breakdown: breakdown, currency: summary.currency) {
                                     drillDown(to: breakdown, summary: summary)
                                 }
                             }
@@ -197,11 +197,7 @@ private struct SummaryTotalsRow: View {
     }
 
     private func formatted(_ minorUnits: Int64, currency: String) -> String {
-        let value = Double(minorUnits) / 100.0
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.currencyCode = currency
-        return formatter.string(from: NSNumber(value: value)) ?? "\(currency) \(value)"
+        TransactionAmountFormatter.string(fromMinorUnits: minorUnits, currencyCode: currency)
     }
 }
 
@@ -238,17 +234,18 @@ private struct RecentTransactionRow: View {
     }
 
     private var formattedAmount: String {
-        let value = Double(transaction.amount) / 100.0
         let sign = transaction.type == .expense ? "-" : "+"
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.currencyCode = transaction.currency
-        return sign + (formatter.string(from: NSNumber(value: value)) ?? "\(value)")
+        let amount = TransactionAmountFormatter.string(
+            fromMinorUnits: transaction.amount,
+            currencyCode: transaction.currency
+        )
+        return sign + amount
     }
 }
 
 private struct CategoryBreakdownRow: View {
     let breakdown: DashboardSummary.CategoryBreakdown
+    let currency: String
     let onTap: () -> Void
 
     var body: some View {
@@ -292,12 +289,7 @@ private struct CategoryBreakdownRow: View {
     }
 
     private func formattedMinor(_ minor: Int64) -> String {
-        let value = Double(minor) / 100.0
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.minimumFractionDigits = 2
-        formatter.maximumFractionDigits = 2
-        return formatter.string(from: NSNumber(value: value)) ?? "\(value)"
+        TransactionAmountFormatter.string(fromMinorUnits: minor, currencyCode: currency)
     }
 }
 
