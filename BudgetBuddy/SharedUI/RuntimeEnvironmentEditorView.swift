@@ -11,8 +11,8 @@ struct RuntimeEnvironmentEditorView: View {
         @Bindable var model = model
 
         Section("Server Configuration") {
-            urlField("API Base URL", placeholder: "https://api.example.com", text: $model.apiBaseURL)
-            urlField("OIDC Issuer", placeholder: "https://issuer.example.com", text: $model.oidcIssuer)
+            urlField("API Base URL", placeholder: "Required", text: $model.apiBaseURL)
+            urlField("OIDC Issuer", placeholder: "Required", text: $model.oidcIssuer)
 
             if let message = model.errorMessage {
                 Text(message)
