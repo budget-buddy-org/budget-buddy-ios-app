@@ -203,7 +203,7 @@ private struct TransactionRow: View {
 
                 Text(TransactionAmountFormatter.string(fromMinorUnits: transaction.amount, currencyCode: transaction.currency))
                     .font(.headline)
-                    .foregroundStyle(transaction.type == .expense ? Color.primary : Color.green)
+                    .foregroundStyle(AmountStyle.color(for: transaction.type))
             }
 
             HStack {

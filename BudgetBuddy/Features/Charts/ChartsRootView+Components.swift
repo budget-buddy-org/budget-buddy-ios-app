@@ -27,9 +27,9 @@ struct SummaryCardsView: View {
 
     var body: some View {
         LazyVGrid(columns: columns, spacing: 12) {
-            card("Income", value: model.totalIncome, tint: .green)
-            card("Expense", value: model.totalExpense, tint: .red)
-            card("Net", value: model.totalNet, tint: model.totalNet >= 0 ? .green : .red)
+            card("Income", value: model.totalIncome, tint: AmountStyle.color(for: .income))
+            card("Expense", value: model.totalExpense, tint: AmountStyle.color(for: .expense))
+            card("Net", value: model.totalNet, tint: AmountStyle.netColor(model.totalNet))
             savingsCard
         }
     }

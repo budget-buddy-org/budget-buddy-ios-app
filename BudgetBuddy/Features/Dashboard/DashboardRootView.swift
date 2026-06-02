@@ -167,18 +167,18 @@ private struct SummaryTotalsRow: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Label("Expenses", systemImage: "arrow.up.circle")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(AmountStyle.color(for: .expense))
                 Spacer()
                 Text(formatted(summary.totalExpense, currency: summary.currency))
-                    .foregroundStyle(.red)
+                    .foregroundStyle(AmountStyle.color(for: .expense))
                     .monospacedDigit()
             }
             HStack {
                 Label("Income", systemImage: "arrow.down.circle")
-                    .foregroundStyle(.green)
+                    .foregroundStyle(AmountStyle.color(for: .income))
                 Spacer()
                 Text(formatted(summary.totalIncome, currency: summary.currency))
-                    .foregroundStyle(.green)
+                    .foregroundStyle(AmountStyle.color(for: .income))
                     .monospacedDigit()
             }
             Divider()
@@ -189,7 +189,7 @@ private struct SummaryTotalsRow: View {
                 let net = summary.totalIncome - summary.totalExpense
                 Text(formatted(net, currency: summary.currency))
                     .fontWeight(.semibold)
-                    .foregroundStyle(net >= 0 ? .green : .red)
+                    .foregroundStyle(AmountStyle.netColor(net))
                     .monospacedDigit()
             }
         }
@@ -229,7 +229,7 @@ private struct RecentTransactionRow: View {
             Spacer()
             Text(formattedAmount)
                 .font(.subheadline.monospacedDigit())
-                .foregroundStyle(transaction.type == .expense ? .red : .green)
+                .foregroundStyle(AmountStyle.color(for: transaction.type))
         }
     }
 
@@ -263,13 +263,13 @@ private struct CategoryBreakdownRow: View {
                 VStack(alignment: .trailing, spacing: 2) {
                     if breakdown.totalExpense > 0 {
                         Text(formattedMinor(breakdown.totalExpense))
-                            .foregroundStyle(.red)
+                            .foregroundStyle(AmountStyle.color(for: .expense))
                             .monospacedDigit()
                             .font(.subheadline)
                     }
                     if breakdown.totalIncome > 0 {
                         Text(formattedMinor(breakdown.totalIncome))
-                            .foregroundStyle(.green)
+                            .foregroundStyle(AmountStyle.color(for: .income))
                             .monospacedDigit()
                             .font(.subheadline)
                     }
