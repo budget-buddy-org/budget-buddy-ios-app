@@ -1,0 +1,45 @@
+import Foundation
+
+enum AID {
+    enum Dashboard {
+        static let monthPickerButton = "dashboard.monthPickerButton"
+        static let netTotalRow = "dashboard.netTotalRow"
+        static let categoryBreakdownRow = "dashboard.categoryBreakdownRow"
+        static let seeAllButton = "dashboard.seeAllButton"
+    }
+
+    enum Transactions {
+        static let addButton = "transactions.addButton"
+        static let filtersButton = "transactions.filtersButton"
+        static let filterSummaryLabel = "transactions.filterSummaryLabel"
+        static let filtersSheetEndDateToggle = "transactions.filtersSheet.endDate.toggle"
+        static let transactionRow = "transactions.transactionRow"
+    }
+
+    enum TransactionEditor {
+        static let typePicker = "transactionEditor.typePicker"
+        static let amountField = "transactionEditor.amountField"
+        static let saveButton = "transactionEditor.saveButton"
+    }
+
+    enum Categories {
+        static let addButton = "categories.addButton"
+        static let categoryRow = "categories.categoryRow"
+    }
+
+    enum CategoryEditor {
+        static let nameField = "categoryEditor.nameField"
+        static let budgetField = "categoryEditor.budgetField"
+        static let saveButton = "categoryEditor.saveButton"
+    }
+
+    enum Charts {
+        static let rangeMenuButton = "charts.rangeMenuButton"
+    }
+
+    enum Settings {
+        static let themePicker = "settings.themePicker"
+        static let signOutButton = "settings.signOutButton"
+        static let exitDemoButton = "settings.exitDemoButton"
+    }
+}

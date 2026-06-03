@@ -5,13 +5,6 @@ struct AppShellView: View {
 
     @Environment(RootCoordinator.self) private var coordinator
 
-    private var selectedSectionBinding: Binding<RootCoordinator.AppSection> {
-        Binding(
-            get: { coordinator.selectedSection },
-            set: { coordinator.selectedSection = $0 }
-        )
-    }
-
     var body: some View {
         Group {
 #if os(iOS)
@@ -47,7 +40,11 @@ struct AppShellView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     private var compactShell: some View {
-        TabView(selection: selectedSectionBinding) {
+        // @Bindable enables @Observable property observation during body evaluation,
+        // so programmatic changes to coordinator.selectedSection (e.g. from showTransactions())
+        // correctly trigger a TabView re-render. A plain Binding closure would bypass tracking.
+        @Bindable var coordinator = coordinator
+        return TabView(selection: $coordinator.selectedSection) {
             ForEach(RootCoordinator.AppSection.allCases) { section in
                 NavigationStack {
                     AppSectionView(section: section)
@@ -92,7 +89,8 @@ struct AppShellView: View {
     }
 #else
     private var sidebarList: some View {
-        List(RootCoordinator.AppSection.allCases, selection: selectedSectionBinding) { section in
+        @Bindable var coordinator = coordinator
+        return List(RootCoordinator.AppSection.allCases, selection: $coordinator.selectedSection) { section in
             Label(section.title, systemImage: section.systemImage)
                 .tag(section)
         }

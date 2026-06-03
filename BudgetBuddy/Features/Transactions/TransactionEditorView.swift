@@ -39,6 +39,7 @@ struct TransactionEditorView: View {
                     }
                     .pickerStyle(.segmented)
                     .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                    .accessibilityIdentifier(AID.TransactionEditor.typePicker)
                 }
 
                 // 2. Amount + currency — floats over grouped background
@@ -123,6 +124,7 @@ struct TransactionEditorView: View {
                         }
                     }
                     .disabled(model.isSaving)
+                    .accessibilityIdentifier(AID.TransactionEditor.saveButton)
                 }
             }
             .overlay {

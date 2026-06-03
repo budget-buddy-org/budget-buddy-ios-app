@@ -21,6 +21,7 @@ struct TransactionsRootView: View {
                     } label: {
                         Label("Filters", systemImage: "line.3.horizontal.decrease.circle")
                     }
+                    .accessibilityIdentifier(AID.Transactions.filtersButton)
 
                     Button {
                         Task {
@@ -29,6 +30,7 @@ struct TransactionsRootView: View {
                     } label: {
                         Label("Add Transaction", systemImage: "plus")
                     }
+                    .accessibilityIdentifier(AID.Transactions.addButton)
                 }
             }
             .task {
@@ -167,6 +169,7 @@ struct TransactionsRootView: View {
             Section {
                 Label(summary, systemImage: "line.3.horizontal.decrease.circle.fill")
                     .font(.subheadline)
+                    .accessibilityIdentifier(AID.Transactions.filterSummaryLabel)
             }
         }
     }
@@ -241,6 +244,7 @@ private struct TransactionRow: View {
                 .foregroundStyle(AmountStyle.color(for: transaction.type))
                 .accessibilityLabel("\(transaction.type.rawValue.capitalized), \(amountText)")
         }
+        .accessibilityIdentifier(AID.Transactions.transactionRow)
         .swipeActions {
             Button("Delete", role: .destructive, action: onDelete)
             Button("Edit", action: onEdit)

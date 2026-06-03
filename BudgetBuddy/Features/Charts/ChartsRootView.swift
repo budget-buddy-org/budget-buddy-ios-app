@@ -89,6 +89,7 @@ struct ChartsRootView: View {
         } label: {
             Label(model.selectedRange.title, systemImage: "calendar")
         }
+        .accessibilityIdentifier(AID.Charts.rangeMenuButton)
     }
 
     private var currencyPicker: some View {

@@ -15,6 +15,7 @@ struct CategoriesRootView: View {
                     } label: {
                         Label("Add Category", systemImage: "plus")
                     }
+                    .accessibilityIdentifier(AID.Categories.addButton)
                 }
             }
             .task {
@@ -166,6 +167,7 @@ private struct CategoryRow: View {
                 }
             }
         }
+        .accessibilityIdentifier("\(AID.Categories.categoryRow).\(category.name)")
         .swipeActions {
             Button("Delete", role: .destructive, action: onDelete)
             Button("Edit", action: onEdit)

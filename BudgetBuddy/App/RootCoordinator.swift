@@ -104,6 +104,14 @@ final class RootCoordinator {
             return
         }
 
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--uitesting-demo") {
+            enterDemo()
+            bootstrapPhase = .ready
+            return
+        }
+        #endif
+
         Logger.core.debug("rootCoordinator: start")
         connectivityMonitor.startMonitoring()
         do {
