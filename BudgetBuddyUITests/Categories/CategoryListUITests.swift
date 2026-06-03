@@ -1,0 +1,36 @@
+import XCTest
+
+final class CategoryListUITests: UITestCase {
+
+    private func navigateToCategories() {
+        tapTab("Categories")
+        XCTAssertTrue(waitFor(app.navigationBars["Categories"]))
+    }
+
+    func test_categoriesList_visible() {
+        navigateToCategories()
+        // Use known mock-data text — identifier-based cell queries don't reach the cell wrapper in XCTest.
+        XCTAssertTrue(
+            waitFor(app.staticTexts["Groceries"], timeout: 10),
+            "Categories list should show mock data"
+        )
+    }
+
+    func test_deleteCategory() {
+        navigateToCategories()
+
+        // Swipe directly on the category name text; the swipe propagates to the cell's swipe actions.
+        let groceriesText = app.staticTexts["Groceries"].firstMatch
+        guard waitFor(groceriesText, timeout: 10) else { return }
+        groceriesText.swipeLeft()
+
+        let deleteButton = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(waitFor(deleteButton))
+        deleteButton.tap()
+
+        // Confirm the action sheet.
+        let confirmDelete = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(waitFor(confirmDelete))
+        confirmDelete.tap()
+    }
+}

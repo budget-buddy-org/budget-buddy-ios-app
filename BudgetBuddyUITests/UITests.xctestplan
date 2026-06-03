@@ -1,0 +1,24 @@
+{
+  "configurations" : [
+    {
+      "id" : "4803563D-685D-4288-9150-60D9E9E16385",
+      "name" : "Configuration 1",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "testTimeoutsEnabled" : true
+  },
+  "testTargets" : [
+    {
+      "target" : {
+        "containerPath" : "container:BudgetBuddy.xcodeproj",
+        "identifier" : "651A15DE2FA65EA400073BC5",
+        "name" : "BudgetBuddyUITests"
+      }
+    }
+  ],
+  "version" : 1
+}

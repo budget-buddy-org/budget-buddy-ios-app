@@ -1,0 +1,61 @@
+import XCTest
+
+final class TransactionEditorUITests: UITestCase {
+
+    private func navigateToTransactions() {
+        tapTab("Transactions")
+        XCTAssertTrue(waitFor(app.navigationBars["Transactions"]))
+    }
+
+    private func openEditor() {
+        let addButton = app.buttons.matching(identifier: "transactions.addButton").firstMatch
+        XCTAssertTrue(waitFor(addButton))
+        addButton.tap()
+        XCTAssertTrue(waitFor(app.navigationBars["Add Transaction"]))
+    }
+
+    func test_addTransaction_expense() {
+        navigateToTransactions()
+        openEditor()
+
+        let typePicker = app.segmentedControls.matching(identifier: "transactionEditor.typePicker").firstMatch
+        XCTAssertTrue(waitFor(typePicker))
+        // Expense is the default — no need to switch.
+
+        let amountField = app.textFields.firstMatch
+        amountField.tap()
+        amountField.typeText("42")
+
+        let saveButton = app.buttons.matching(identifier: "transactionEditor.saveButton").firstMatch
+        XCTAssertTrue(waitFor(saveButton))
+        saveButton.tap()
+
+        XCTAssertTrue(waitFor(app.navigationBars["Transactions"]), "Editor should dismiss after saving")
+    }
+
+    func test_addTransaction_income() {
+        navigateToTransactions()
+        openEditor()
+
+        let typePicker = app.segmentedControls.matching(identifier: "transactionEditor.typePicker").firstMatch
+        XCTAssertTrue(waitFor(typePicker))
+        typePicker.buttons["Income"].tap()
+
+        let amountField = app.textFields.firstMatch
+        amountField.tap()
+        amountField.typeText("100")
+
+        let saveButton = app.buttons.matching(identifier: "transactionEditor.saveButton").firstMatch
+        saveButton.tap()
+
+        XCTAssertTrue(waitFor(app.navigationBars["Transactions"]), "Editor should dismiss after saving")
+    }
+
+    func test_cancel_dismissesEditor() {
+        navigateToTransactions()
+        openEditor()
+
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(waitFor(app.navigationBars["Transactions"]), "Cancelling should dismiss the editor")
+    }
+}

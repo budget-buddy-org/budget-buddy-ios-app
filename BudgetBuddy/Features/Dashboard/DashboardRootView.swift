@@ -95,6 +95,7 @@ struct DashboardRootView: View {
                                     drillDownAll(summary: summary)
                                 }
                                 .font(.footnote)
+                                .accessibilityIdentifier(AID.Dashboard.seeAllButton)
                             }
                         }
                     }
@@ -114,6 +115,7 @@ struct DashboardRootView: View {
         } label: {
             Label(monthLabel(model.selectedMonth), systemImage: "calendar")
         }
+        .accessibilityIdentifier(AID.Dashboard.monthPickerButton)
     }
 
     private func recentMonths() -> [DateComponents] {
@@ -284,8 +286,10 @@ private struct CategoryBreakdownRow: View {
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             }
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("\(AID.Dashboard.categoryBreakdownRow).\(breakdown.categoryName)")
     }
 
     private func formattedMinor(_ minor: Int64) -> String {

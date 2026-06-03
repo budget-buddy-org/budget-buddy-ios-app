@@ -11,10 +11,12 @@ struct CategoryEditorView: View {
             Form {
                 Section("Name") {
                     TextField("Category name", text: nameBinding)
+                        .accessibilityIdentifier(AID.CategoryEditor.nameField)
                 }
 
                 Section("Monthly Budget") {
                     TextField("Optional budget", text: $budgetText)
+                        .accessibilityIdentifier(AID.CategoryEditor.budgetField)
                         .onChange(of: budgetText) { _, new in
                             model.editorDraft.monthlyBudget = TransactionAmountFormatter.parseMinorUnits(new)
                         }
@@ -52,6 +54,7 @@ struct CategoryEditorView: View {
                         }
                     }
                     .disabled(model.isSaving)
+                    .accessibilityIdentifier(AID.CategoryEditor.saveButton)
                 }
             }
             .overlay {

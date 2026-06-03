@@ -24,6 +24,8 @@ struct TransactionFiltersView: View {
                     }
 
                     Toggle("End Date", isOn: endEnabledBinding.animation())
+                        .accessibilityIdentifier(AID.Transactions.filtersSheetEndDateToggle)
+
                     if model.draftFilters.end != nil {
                         DatePicker("End", selection: endDateBinding, displayedComponents: .date)
                     }

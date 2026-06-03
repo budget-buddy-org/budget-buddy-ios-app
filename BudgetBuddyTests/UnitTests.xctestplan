@@ -1,0 +1,30 @@
+{
+  "configurations" : [
+    {
+      "id" : "5B084645-665E-41DE-B355-BA4C5539CC8D",
+      "name" : "Test Scheme Action",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "performanceAntipatternCheckerEnabled" : true,
+    "targetForVariableExpansion" : {
+      "containerPath" : "container:BudgetBuddy.xcodeproj",
+      "identifier" : "651A15C52FA65EA200073BC5",
+      "name" : "BudgetBuddy"
+    }
+  },
+  "testTargets" : [
+    {
+      "parallelizable" : true,
+      "target" : {
+        "containerPath" : "container:BudgetBuddy.xcodeproj",
+        "identifier" : "651A15D42FA65EA400073BC5",
+        "name" : "BudgetBuddyTests"
+      }
+    }
+  ],
+  "version" : 1
+}

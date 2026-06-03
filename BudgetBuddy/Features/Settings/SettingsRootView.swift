@@ -34,6 +34,7 @@ struct SettingsRootView: View {
                         Text(pref.label).tag(pref)
                     }
                 }
+                .accessibilityIdentifier(AID.Settings.themePicker)
             }
 
             Section("Connectivity") {
@@ -107,6 +108,7 @@ struct SettingsRootView: View {
                         Spacer()
                     }
                 }
+                .accessibilityIdentifier(coordinator.sessionState == .demo ? AID.Settings.exitDemoButton : AID.Settings.signOutButton)
                 .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
             }
         }
