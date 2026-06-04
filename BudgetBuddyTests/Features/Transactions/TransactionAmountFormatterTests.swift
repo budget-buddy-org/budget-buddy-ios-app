@@ -1,44 +1,50 @@
+import Foundation
 import Testing
 @testable import BudgetBuddy
 
 @Suite("TransactionAmountFormatter")
 struct TransactionAmountFormatterTests {
 
+    /// Fixed period-separator locale so assertions are deterministic regardless of the
+    /// simulator's region. The formatter defaults to `.current` in production for localized
+    /// display; tests pin a locale to decouple serialization expectations from the host region.
+    private static let posix = Locale(identifier: "en_US_POSIX")
+
     // MARK: - parseMinorUnits: blank input
 
     @Test("returns nil for empty and whitespace-only input", arguments: ["", "   ", "\t", "\n"])
     func parseMinorUnitsRejectsBlankInput(input: String) {
-        #expect(TransactionAmountFormatter.parseMinorUnits(input) == nil)
+        #expect(TransactionAmountFormatter.parseMinorUnits(input, locale: Self.posix) == nil)
     }
 
     // MARK: - parseMinorUnits: valid numeric input
 
     @Test("converts whole numbers to minor units (×100)")
     func parseWholeNumbers() {
-        #expect(TransactionAmountFormatter.parseMinorUnits("1") == 100)
-        #expect(TransactionAmountFormatter.parseMinorUnits("10") == 1000)
-        #expect(TransactionAmountFormatter.parseMinorUnits("100") == 10000)
+        #expect(TransactionAmountFormatter.parseMinorUnits("1", locale: Self.posix) == 100)
+        #expect(TransactionAmountFormatter.parseMinorUnits("10", locale: Self.posix) == 1000)
+        #expect(TransactionAmountFormatter.parseMinorUnits("100", locale: Self.posix) == 10000)
     }
 
     @Test("converts decimal strings to minor units")
     func parseDecimalStrings() {
-        #expect(TransactionAmountFormatter.parseMinorUnits("1.00") == 100)
-        #expect(TransactionAmountFormatter.parseMinorUnits("12.99") == 1299)
-        #expect(TransactionAmountFormatter.parseMinorUnits("0.01") == 1)
-        #expect(TransactionAmountFormatter.parseMinorUnits("999.99") == 99999)
+        #expect(TransactionAmountFormatter.parseMinorUnits("1.00", locale: Self.posix) == 100)
+        #expect(TransactionAmountFormatter.parseMinorUnits("12.99", locale: Self.posix) == 1299)
+        #expect(TransactionAmountFormatter.parseMinorUnits("0.01", locale: Self.posix) == 1)
+        #expect(TransactionAmountFormatter.parseMinorUnits("999.99", locale: Self.posix) == 99999)
     }
 
     @Test("converts zero to zero minor units")
     func parseZero() {
-        #expect(TransactionAmountFormatter.parseMinorUnits("0") == 0)
-        #expect(TransactionAmountFormatter.parseMinorUnits("0.00") == 0)
+        #expect(TransactionAmountFormatter.parseMinorUnits("0", locale: Self.posix) == 0)
+        #expect(TransactionAmountFormatter.parseMinorUnits("0.00", locale: Self.posix) == 0)
     }
 
     // MARK: - parseMinorUnits: invalid input
 
     @Test("returns nil for non-numeric input", arguments: ["abc", "12abc", "!@#", "--"])
     func parseNonNumericReturnsNil(input: String) {
-        #expect(TransactionAmountFormatter.parseMinorUnits(input) == nil)
+        #expect(TransactionAmountFormatter.parseMinorUnits(input, locale: Self.posix) == nil)
     }
 
     // MARK: - decimalString
@@ -53,19 +59,19 @@ struct TransactionAmountFormatterTests {
         ]
     )
     func decimalStringFormatting(minorUnits: Int64, expected: String) {
-        #expect(TransactionAmountFormatter.decimalString(fromMinorUnits: minorUnits) == expected)
+        #expect(TransactionAmountFormatter.decimalString(fromMinorUnits: minorUnits, locale: Self.posix) == expected)
     }
 
     // MARK: - editableString
 
     @Test("returns empty string for nil amount")
     func editableStringNil() {
-        #expect(TransactionAmountFormatter.editableString(fromMinorUnits: nil) == "")
+        #expect(TransactionAmountFormatter.editableString(fromMinorUnits: nil, locale: Self.posix) == "")
     }
 
     @Test("returns a non-empty string for a valid amount")
     func editableStringNonEmpty() {
-        let result = TransactionAmountFormatter.editableString(fromMinorUnits: 1299)
+        let result = TransactionAmountFormatter.editableString(fromMinorUnits: 1299, locale: Self.posix)
         #expect(!result.isEmpty)
     }
 
@@ -76,8 +82,8 @@ struct TransactionAmountFormatterTests {
         arguments: [Int64(1), 100, 1299, 50000, 1_000_000]
     )
     func roundTrip(minorUnits: Int64) {
-        let formatted = TransactionAmountFormatter.editableString(fromMinorUnits: minorUnits)
-        let parsed = TransactionAmountFormatter.parseMinorUnits(formatted)
+        let formatted = TransactionAmountFormatter.editableString(fromMinorUnits: minorUnits, locale: Self.posix)
+        let parsed = TransactionAmountFormatter.parseMinorUnits(formatted, locale: Self.posix)
         #expect(parsed == minorUnits)
     }
 }

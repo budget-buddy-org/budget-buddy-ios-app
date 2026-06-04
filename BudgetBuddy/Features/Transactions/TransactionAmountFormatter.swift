@@ -14,27 +14,30 @@ enum TransactionAmountFormatter {
 
     /// Formats minor units as a plain decimal (two fraction digits, no currency symbol).
     /// Use for values that carry no currency context, e.g. category monthly budgets.
-    static func decimalString(fromMinorUnits amount: Int64) -> String {
+    ///
+    /// `locale` defaults to `.current` so user-facing output stays localized; tests inject
+    /// a fixed locale to assert deterministic output regardless of the simulator region.
+    static func decimalString(fromMinorUnits amount: Int64, locale: Locale = .current) -> String {
         let number = decimalNumber(fromMinorUnits: amount)
-        return decimalFormatter().string(from: number) ?? number.stringValue
+        return decimalFormatter(locale: locale).string(from: number) ?? number.stringValue
     }
 
-    static func editableString(fromMinorUnits amount: Int64?) -> String {
+    static func editableString(fromMinorUnits amount: Int64?, locale: Locale = .current) -> String {
         guard let amount else { return "" }
         let number = decimalNumber(fromMinorUnits: amount)
-        let formatter = decimalFormatter()
+        let formatter = decimalFormatter(locale: locale)
         formatter.generatesDecimalNumbers = true
         return formatter.string(from: number) ?? number.stringValue
     }
 
-    static func parseMinorUnits(_ string: String) -> Int64? {
+    static func parseMinorUnits(_ string: String, locale: Locale = .current) -> Int64? {
         let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
 
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
         formatter.generatesDecimalNumbers = true
-        formatter.locale = .current
+        formatter.locale = locale
 
         let normalized = trimmed.replacingOccurrences(of: formatter.currencySymbol ?? "", with: "")
         guard let number = formatter.number(from: normalized) as? NSDecimalNumber else {
@@ -51,12 +54,12 @@ enum TransactionAmountFormatter {
         NSDecimalNumber(decimal: Decimal(amount) / scale)
     }
 
-    private static func decimalFormatter() -> NumberFormatter {
+    private static func decimalFormatter(locale: Locale = .current) -> NumberFormatter {
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
         formatter.minimumFractionDigits = 2
         formatter.maximumFractionDigits = 2
-        formatter.locale = .current
+        formatter.locale = locale
         return formatter
     }
 }
