@@ -3,7 +3,9 @@ import XCTest
 final class ChartsUITests: UITestCase {
 
     private func navigateToCharts() {
-        tapTab("Charts")
+        // Charts is reached from a button on the Dashboard (it is no longer a tab).
+        tapTab("Dashboard")
+        app.buttons["Charts"].firstMatch.tap()
         XCTAssertTrue(waitFor(app.navigationBars["Charts"]))
     }
 

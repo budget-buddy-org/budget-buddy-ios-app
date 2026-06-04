@@ -21,7 +21,8 @@ nonisolated struct DashboardSummary: Sendable {
         let categoryName: String
     }
 
-    let month: DateComponents
+    /// The period this summary covers, or `nil` for all time.
+    let interval: DateInterval?
     let totalExpense: Int64
     let totalIncome: Int64
     let currency: String
@@ -30,7 +31,8 @@ nonisolated struct DashboardSummary: Sendable {
 }
 
 nonisolated protocol DashboardRepository: Sendable {
-    func fetchSummary(year: Int, month: Int) async throws -> DashboardSummary
+    /// Aggregated summary over `interval`, or all time when `interval` is `nil`.
+    func fetchSummary(in interval: DateInterval?) async throws -> DashboardSummary
 }
 
 nonisolated struct LiveDashboardRepository: DashboardRepository {
@@ -45,17 +47,9 @@ nonisolated struct LiveDashboardRepository: DashboardRepository {
         self.categoriesRepository = categoriesRepository
     }
 
-    func fetchSummary(year: Int, month: Int) async throws -> DashboardSummary {
-        Logger.core.debug("dashboard.fetchSummary: year=\(year) month=\(month)")
-        let calendar = Calendar.current
-        guard
-            let start = calendar.date(from: DateComponents(year: year, month: month, day: 1)),
-            let end = calendar.date(byAdding: DateComponents(month: 1, second: -1), to: start)
-        else {
-            throw AppError.configuration("Invalid month.")
-        }
-
-        async let transactions = fetchAllTransactions(start: start, end: end)
+    func fetchSummary(in interval: DateInterval?) async throws -> DashboardSummary {
+        Logger.core.debug("dashboard.fetchSummary: interval=\(String(describing: interval))")
+        async let transactions = transactionsRepository.allTransactions(start: interval?.start, end: interval?.end)
         async let categories = categoriesRepository.fetchAll()
         let resolvedTransactions = try await transactions
         let resolvedCategories = try await categories
@@ -63,36 +57,15 @@ nonisolated struct LiveDashboardRepository: DashboardRepository {
         return buildSummary(
             transactions: resolvedTransactions,
             categories: resolvedCategories,
-            month: DateComponents(year: year, month: month)
+            interval: interval
         )
-    }
-
-    private func fetchAllTransactions(start: Date, end: Date) async throws -> [Transaction] {
-        var all: [Transaction] = []
-        var page = 0
-
-        while true {
-            Logger.core.debug("dashboard.fetchAllTransactions: page=\(page), fetched \(all.count) so far")
-            let result = try await transactionsRepository.list(query: TransactionListQuery(
-                page: page,
-                size: 200,
-                start: start,
-                end: end,
-                sort: .desc
-            ))
-            all.append(contentsOf: result.items)
-            if Int64(all.count) >= result.meta.total || result.items.isEmpty {
-                return all
-            }
-            page += 1
-        }
     }
 }
 
 private nonisolated func buildSummary(
     transactions: [Transaction],
     categories: [BudgetBuddyContracts.Category],
-    month: DateComponents
+    interval: DateInterval?
 ) -> DashboardSummary {
     let categoryMap = Dictionary(uniqueKeysWithValues: categories.map { ($0.id, $0.name) })
 
@@ -137,7 +110,7 @@ private nonisolated func buildSummary(
     }
 
     return DashboardSummary(
-        month: month,
+        interval: interval,
         totalExpense: expenseByCategory.values.reduce(0, +),
         totalIncome: incomeByCategory.values.reduce(0, +),
         currency: currency,

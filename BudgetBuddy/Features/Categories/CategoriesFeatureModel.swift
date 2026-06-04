@@ -41,8 +41,12 @@ final class CategoriesFeatureModel {
     }
 
     private let repository: CategoriesRepository
+    private let transactionsRepository: TransactionsRepository
 
     private(set) var categories: [BudgetBuddyContracts.Category] = []
+    /// Currency used to render category budgets, derived from the user's
+    /// transactions so it matches the Dashboard, Charts and Transactions screens.
+    private(set) var displayCurrency: String = CurrencyResolver.fallback
     private(set) var pageMeta: PaginationMeta?
     private(set) var viewState: ViewState = .idle
     private(set) var isRefreshing = false
@@ -59,8 +63,12 @@ final class CategoriesFeatureModel {
 
     var editorDraft: CategoryDraft = CategoryDraft()
 
-    init(repository: CategoriesRepository? = nil) {
+    init(
+        repository: CategoriesRepository? = nil,
+        transactionsRepository: TransactionsRepository? = nil
+    ) {
         self.repository = repository ?? Container.shared.categoriesRepository()
+        self.transactionsRepository = transactionsRepository ?? Container.shared.transactionsRepository()
     }
 
     var canLoadMore: Bool {
@@ -80,8 +88,10 @@ final class CategoriesFeatureModel {
         Logger.UI.debug("categories: reload")
         viewState = .loading
         do {
+            async let currency: Void = refreshDisplayCurrency()
             let page = try await repository.fetchFirstPage()
             applyPage(page)
+            await currency
             Logger.UI.debug("categories: loaded \(page.items.count) items")
         } catch {
             Logger.UI.error("categories: reload error — \(error)")
@@ -207,6 +217,17 @@ final class CategoriesFeatureModel {
 
     private func reloadAfterMutation() async {
         await reload()
+    }
+
+    /// Infers the budget display currency from the user's transactions. Failures
+    /// are non-fatal — the category list keeps the locale fallback currency.
+    private func refreshDisplayCurrency() async {
+        do {
+            let page = try await transactionsRepository.list(query: TransactionListQuery(size: 50))
+            displayCurrency = CurrencyResolver.primary(from: page.items)
+        } catch {
+            Logger.UI.debug("categories: displayCurrency fetch failed — \(error)")
+        }
     }
 
     private func applyPage(_ page: PaginatedCategories) {

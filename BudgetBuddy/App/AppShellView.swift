@@ -45,14 +45,14 @@ struct AppShellView: View {
         // correctly trigger a TabView re-render. A plain Binding closure would bypass tracking.
         @Bindable var coordinator = coordinator
         return TabView(selection: $coordinator.selectedSection) {
-            ForEach(RootCoordinator.AppSection.allCases) { section in
-                NavigationStack {
-                    AppSectionView(section: section)
-                }
-                .tabItem {
+            ForEach(RootCoordinator.AppSection.primary) { section in
+                Tab(value: section) {
+                    NavigationStack {
+                        AppSectionView(section: section)
+                    }
+                } label: {
                     Label(section.title, systemImage: section.systemImage)
                 }
-                .tag(section)
             }
         }
     }
@@ -69,33 +69,24 @@ struct AppShellView: View {
         }
     }
 
-#if os(iOS)
     private var sidebarList: some View {
-        List {
+        // Native list selection drives the highlight (no manual row background).
+        // `selectedSection` is non-optional, so bridge it to the optional binding
+        // List expects on iOS, ignoring deselection to keep a section always active.
+        List(selection: selectedSectionBinding) {
             ForEach(RootCoordinator.AppSection.allCases) { section in
-                Button {
-                    coordinator.selectedSection = section
-                } label: {
-                    Label(section.title, systemImage: section.systemImage)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .buttonStyle(.plain)
-                .listRowBackground(
-                    coordinator.selectedSection == section ? Color.accentColor.opacity(0.14) : Color.clear
-                )
-                .accessibilityAddTraits(coordinator.selectedSection == section ? [.isSelected] : [])
+                Label(section.title, systemImage: section.systemImage)
+                    .tag(section)
             }
         }
     }
-#else
-    private var sidebarList: some View {
-        @Bindable var coordinator = coordinator
-        return List(RootCoordinator.AppSection.allCases, selection: $coordinator.selectedSection) { section in
-            Label(section.title, systemImage: section.systemImage)
-                .tag(section)
-        }
+
+    private var selectedSectionBinding: Binding<RootCoordinator.AppSection?> {
+        Binding(
+            get: { coordinator.selectedSection },
+            set: { if let section = $0 { coordinator.selectedSection = section } }
+        )
     }
-#endif
 }
 
 #Preview {

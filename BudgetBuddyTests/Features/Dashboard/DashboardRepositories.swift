@@ -19,6 +19,32 @@ struct FixedTransactionsRepository: TransactionsRepository {
     func invalidatedQuery(from query: TransactionListQuery) -> TransactionListQuery { query }
 }
 
+/// Honors `page`/`size` and reports the true `total`, so it exercises the
+/// multi-page walk in `TransactionsRepository.allTransactions` (unlike
+/// `FixedTransactionsRepository`, which returns everything on page 0).
+struct PagingTransactionsRepository: TransactionsRepository {
+    let transactions: [Transaction]
+
+    func list(query: TransactionListQuery) async throws -> PaginatedTransactions {
+        let startIndex = query.page * query.size
+        let items: [Transaction]
+        if startIndex >= transactions.count {
+            items = []
+        } else {
+            items = Array(transactions[startIndex..<min(startIndex + query.size, transactions.count)])
+        }
+        return PaginatedTransactions(
+            items: items,
+            meta: PaginationMeta(page: query.page, size: query.size, total: Int64(transactions.count))
+        )
+    }
+    func get(transactionID: UUID) async throws -> Transaction { throw AppError.transport("stub") }
+    func create(draft: TransactionDraft) async throws -> Transaction { throw AppError.transport("stub") }
+    func update(transactionID: UUID, draft: TransactionDraft) async throws -> Transaction { throw AppError.transport("stub") }
+    func delete(transactionID: UUID) async throws {}
+    func invalidatedQuery(from query: TransactionListQuery) -> TransactionListQuery { query }
+}
+
 struct FixedCategoriesRepository: CategoriesRepository {
     let categories: [BudgetBuddyContracts.Category]
 

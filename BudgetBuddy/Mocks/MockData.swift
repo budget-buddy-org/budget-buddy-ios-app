@@ -111,7 +111,7 @@ extension PaginatedTransactions {
 
 extension DashboardSummary {
     nonisolated static let preview: DashboardSummary = {
-        let month = Calendar.current.dateComponents([.year, .month], from: .now)
+        let interval = Calendar.current.dateInterval(of: .month, for: .now)
         let breakdowns: [CategoryBreakdown] = [
             CategoryBreakdown(
                 categoryId: BudgetBuddyContracts.Category.previewGroceries.id,
@@ -157,7 +157,7 @@ extension DashboardSummary {
             )
         }
         return DashboardSummary(
-            month: month,
+            interval: interval,
             totalExpense: 25_098,
             totalIncome: 500_000,
             currency: "USD",

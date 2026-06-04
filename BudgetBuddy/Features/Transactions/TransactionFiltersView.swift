@@ -6,10 +6,11 @@ struct TransactionFiltersView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
+        @Bindable var model = model
+        return NavigationStack {
             Form {
                 Section("Category") {
-                    Picker("Category", selection: categoryBinding) {
+                    Picker("Category", selection: $model.draftFilters.categoryId) {
                         Text("All Categories").tag(UUID?.none)
                         ForEach(model.categories) { category in
                             Text(category.name).tag(UUID?.some(category.id))
@@ -32,7 +33,7 @@ struct TransactionFiltersView: View {
                 }
 
                 Section("Type") {
-                    Picker("Type", selection: typeBinding) {
+                    Picker("Type", selection: $model.draftFilters.type) {
                         Text("All Types").tag(TransactionType?.none)
                         ForEach(TransactionType.allCases, id: \.self) { type in
                             Text(type.rawValue.capitalized).tag(TransactionType?.some(type))
@@ -41,7 +42,7 @@ struct TransactionFiltersView: View {
                 }
 
                 Section("Sort") {
-                    Picker("Sort", selection: sortBinding) {
+                    Picker("Sort", selection: $model.draftFilters.sort) {
                         Text("Newest First").tag(TransactionsAPI.Sort_listTransactions.desc)
                         Text("Oldest First").tag(TransactionsAPI.Sort_listTransactions.asc)
                     }
@@ -72,27 +73,6 @@ struct TransactionFiltersView: View {
                 }
             }
         }
-    }
-
-    private var categoryBinding: Binding<UUID?> {
-        Binding(
-            get: { model.draftFilters.categoryId },
-            set: { model.draftFilters.categoryId = $0 }
-        )
-    }
-
-    private var typeBinding: Binding<TransactionType?> {
-        Binding(
-            get: { model.draftFilters.type },
-            set: { model.draftFilters.type = $0 }
-        )
-    }
-
-    private var sortBinding: Binding<TransactionsAPI.Sort_listTransactions> {
-        Binding(
-            get: { model.draftFilters.sort },
-            set: { model.draftFilters.sort = $0 }
-        )
     }
 
     private var startEnabledBinding: Binding<Bool> {

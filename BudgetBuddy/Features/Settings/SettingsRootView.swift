@@ -16,7 +16,7 @@ struct SettingsRootView: View {
                         Label("Demo Mode Active", systemImage: "play.rectangle.fill")
                             .font(.headline)
                             .foregroundStyle(.orange)
-                        Text("You're exploring BudgetBuddy with sample data. No real account is connected.")
+                        Text("You’re exploring BudgetBuddy with sample data. No real account is connected.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                         Button("Sign In to Get Started") {

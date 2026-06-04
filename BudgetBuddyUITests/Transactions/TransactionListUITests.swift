@@ -28,7 +28,7 @@ final class TransactionListUITests: UITestCase {
         XCTAssertTrue(waitFor(deleteButton))
         deleteButton.tap()
 
-        // Confirm the alert.
+        // Confirm in the deletion dialog.
         let confirmDelete = app.buttons["Delete"].firstMatch
         XCTAssertTrue(waitFor(confirmDelete))
         confirmDelete.tap()

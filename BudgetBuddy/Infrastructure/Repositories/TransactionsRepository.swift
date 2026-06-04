@@ -56,6 +56,46 @@ nonisolated protocol TransactionsRepository: Sendable {
     func invalidatedQuery(from query: TransactionListQuery) -> TransactionListQuery
 }
 
+extension TransactionsRepository {
+    /// Fetches **every** transaction in the given date range by walking pages
+    /// until the server's reported `total` is reached.
+    ///
+    /// Aggregated views (the Dashboard summary and Charts) sum these client-side,
+    /// so they need the complete set — a single page would silently under-report
+    /// totals. `maxItems` is a guardrail against pathological accounts: if it's
+    /// hit the result is truncated and a warning is logged, so totals degrade
+    /// *observably* rather than silently going wrong.
+    ///
+    /// Results are newest-first, matching the Dashboard's "recent" slice.
+    func allTransactions(
+        start: Date?,
+        end: Date?,
+        pageSize: Int = 200,
+        maxItems: Int = 10_000
+    ) async throws -> [Transaction] {
+        var all: [Transaction] = []
+        var page = 0
+        while all.count < maxItems {
+            let result = try await list(query: TransactionListQuery(
+                page: page,
+                size: pageSize,
+                start: start,
+                end: end,
+                sort: .desc
+            ))
+            all.append(contentsOf: result.items)
+            if Int64(all.count) >= result.meta.total || result.items.isEmpty {
+                return all
+            }
+            page += 1
+        }
+        Logger.core.warning(
+            "transactions aggregation hit the \(maxItems)-item cap; summary/charts totals may be truncated"
+        )
+        return all
+    }
+}
+
 nonisolated struct LiveTransactionsRepository: TransactionsRepository {
     private let client: AuthenticatedContractsClient
     private let errorMapper: ErrorMapper

@@ -15,14 +15,15 @@ struct TransactionsRootView: View {
                 model.updateSearch(new)
             }
             .toolbar {
-                ToolbarItemGroup(placement: .primaryAction) {
+                ToolbarItem(placement: .primaryAction) {
                     Button {
                         model.presentFilters()
                     } label: {
-                        Label("Filters", systemImage: "line.3.horizontal.decrease.circle")
+                        Label("Filters", systemImage: "line.3.horizontal.decrease")
                     }
                     .accessibilityIdentifier(AID.Transactions.filtersButton)
-
+                }
+                ToolbarItem(placement: .primaryAction) {
                     Button {
                         Task {
                             await model.presentCreate()
@@ -52,9 +53,10 @@ struct TransactionsRootView: View {
             .refreshable {
                 await model.refresh()
             }
-            .alert(
+            .confirmationDialog(
                 "Delete this transaction?",
                 isPresented: deleteDialogBinding,
+                titleVisibility: .visible,
                 actions: {
                     Button("Delete", role: .destructive) {
                         // Capture the ID synchronously here — the binding setter fires
@@ -221,18 +223,16 @@ private struct TransactionRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.headline)
+                    .font(.body)
                 if let categoryName {
                     Text(categoryName)
-                        .font(.subheadline)
+                        .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
                 if transaction.date > .now {
-                    Label("Scheduled", systemImage: "clock")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
+                    ScheduledBadge()
                 }
             }
 

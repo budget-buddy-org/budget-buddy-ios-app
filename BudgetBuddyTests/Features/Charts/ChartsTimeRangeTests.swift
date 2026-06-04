@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import BudgetBuddy
 
-@Suite("ChartsFeatureModel.TimeRange.interval")
+@Suite("TimeRange.interval")
 struct ChartsTimeRangeTests {
 
     // Fixed UTC calendar so tests are not affected by the runner's local timezone
@@ -25,7 +25,7 @@ struct ChartsTimeRangeTests {
 
     @Test("'all' returns nil (no date boundaries)")
     func allRangeReturnsNil() {
-        #expect(ChartsFeatureModel.TimeRange.all.interval(now: date(year: 2025, month: 6, day: 15), calendar: calendar) == nil)
+        #expect(TimeRange.all.interval(now: date(year: 2025, month: 6, day: 15), calendar: calendar) == nil)
     }
 
     // MARK: - .thisMonth
@@ -33,7 +33,7 @@ struct ChartsTimeRangeTests {
     @Test("'thisMonth' starts on the first of the current month")
     func thisMonthStart() throws {
         let interval = try #require(
-            ChartsFeatureModel.TimeRange.thisMonth.interval(now: date(year: 2025, month: 6, day: 15), calendar: calendar)
+            TimeRange.thisMonth.interval(now: date(year: 2025, month: 6, day: 15), calendar: calendar)
         )
         let comps = calendar.dateComponents([.year, .month, .day], from: interval.start)
         #expect(comps.year == 2025)
@@ -44,7 +44,7 @@ struct ChartsTimeRangeTests {
     @Test("'thisMonth' end falls within the current month")
     func thisMonthEnd() throws {
         let interval = try #require(
-            ChartsFeatureModel.TimeRange.thisMonth.interval(now: date(year: 2025, month: 6, day: 15), calendar: calendar)
+            TimeRange.thisMonth.interval(now: date(year: 2025, month: 6, day: 15), calendar: calendar)
         )
         // Subtract one second so we stay inside the month boundary
         let lastMoment = interval.end.addingTimeInterval(-1)
@@ -58,7 +58,7 @@ struct ChartsTimeRangeTests {
     @Test("'lastMonth' covers the previous calendar month")
     func lastMonthBoundaries() throws {
         let interval = try #require(
-            ChartsFeatureModel.TimeRange.lastMonth.interval(now: date(year: 2025, month: 6, day: 15), calendar: calendar)
+            TimeRange.lastMonth.interval(now: date(year: 2025, month: 6, day: 15), calendar: calendar)
         )
         let startComps = calendar.dateComponents([.year, .month, .day], from: interval.start)
         #expect(startComps.year == 2025)
@@ -74,7 +74,7 @@ struct ChartsTimeRangeTests {
     @Test("'lastMonth' wraps correctly from January back to December of the prior year")
     func lastMonthYearBoundary() throws {
         let interval = try #require(
-            ChartsFeatureModel.TimeRange.lastMonth.interval(now: date(year: 2025, month: 1, day: 10), calendar: calendar)
+            TimeRange.lastMonth.interval(now: date(year: 2025, month: 1, day: 10), calendar: calendar)
         )
         let comps = calendar.dateComponents([.year, .month], from: interval.start)
         #expect(comps.year == 2024)
@@ -87,7 +87,7 @@ struct ChartsTimeRangeTests {
     func threeMonthsStart() throws {
         // June 2025: trailing 3 months = April, May, June → starts April 1
         let interval = try #require(
-            ChartsFeatureModel.TimeRange.threeMonths.interval(now: date(year: 2025, month: 6, day: 15), calendar: calendar)
+            TimeRange.threeMonths.interval(now: date(year: 2025, month: 6, day: 15), calendar: calendar)
         )
         let comps = calendar.dateComponents([.year, .month, .day], from: interval.start)
         #expect(comps.year == 2025)
@@ -98,7 +98,7 @@ struct ChartsTimeRangeTests {
     @Test("'threeMonths' end falls within the current month")
     func threeMonthsEnd() throws {
         let interval = try #require(
-            ChartsFeatureModel.TimeRange.threeMonths.interval(now: date(year: 2025, month: 6, day: 15), calendar: calendar)
+            TimeRange.threeMonths.interval(now: date(year: 2025, month: 6, day: 15), calendar: calendar)
         )
         let comps = calendar.dateComponents([.year, .month], from: interval.end.addingTimeInterval(-1))
         #expect(comps.year == 2025)
@@ -111,7 +111,7 @@ struct ChartsTimeRangeTests {
     func sixMonthsStart() throws {
         // June 2025: trailing 6 months = Jan–Jun → starts January 1
         let interval = try #require(
-            ChartsFeatureModel.TimeRange.sixMonths.interval(now: date(year: 2025, month: 6, day: 15), calendar: calendar)
+            TimeRange.sixMonths.interval(now: date(year: 2025, month: 6, day: 15), calendar: calendar)
         )
         let comps = calendar.dateComponents([.year, .month, .day], from: interval.start)
         #expect(comps.year == 2025)
@@ -125,7 +125,7 @@ struct ChartsTimeRangeTests {
     func yearStart() throws {
         // June 2025: trailing 12 months → starts July 2024
         let interval = try #require(
-            ChartsFeatureModel.TimeRange.year.interval(now: date(year: 2025, month: 6, day: 15), calendar: calendar)
+            TimeRange.year.interval(now: date(year: 2025, month: 6, day: 15), calendar: calendar)
         )
         let comps = calendar.dateComponents([.year, .month, .day], from: interval.start)
         #expect(comps.year == 2024)
@@ -137,9 +137,9 @@ struct ChartsTimeRangeTests {
 
     @Test(
         "all non-nil intervals have a positive duration",
-        arguments: ChartsFeatureModel.TimeRange.allCases.filter { $0 != .all }
+        arguments: TimeRange.allCases.filter { $0 != .all }
     )
-    func positiveIntervalDuration(range: ChartsFeatureModel.TimeRange) throws {
+    func positiveIntervalDuration(range: TimeRange) throws {
         let interval = try #require(range.interval(now: date(year: 2025, month: 6, day: 15), calendar: calendar))
         #expect(interval.duration > 0)
     }

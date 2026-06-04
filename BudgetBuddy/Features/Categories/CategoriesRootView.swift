@@ -68,12 +68,12 @@ struct CategoriesRootView: View {
         case .error(let appError) where model.categories.isEmpty:
             ContentUnavailableView {
                 Label(
-                    appError.isTransport ? "Service Unavailable" : "Couldn't Load Categories",
+                    appError.isTransport ? "Service Unavailable" : "Couldn’t Load Categories",
                     systemImage: appError.isTransport ? "exclamationmark.icloud" : "exclamationmark.triangle"
                 )
             } description: {
                 Text(appError.isTransport
-                    ? "The server couldn't be reached. Check your connection and try again."
+                    ? "The server couldn’t be reached. Check your connection and try again."
                     : appError.localizedDescription)
             } actions: {
                 Button("Retry") {
@@ -98,6 +98,7 @@ struct CategoriesRootView: View {
                     ForEach(model.categories) { category in
                         CategoryRow(
                             category: category,
+                            currencyCode: model.displayCurrency,
                             onEdit: {
                                 Task {
                                     await model.presentEdit(categoryId: category.id)
@@ -146,6 +147,7 @@ struct CategoriesRootView: View {
 
 private struct CategoryRow: View {
     let category: BudgetBuddyContracts.Category
+    let currencyCode: String
     let onEdit: () -> Void
     let onDelete: () -> Void
 
@@ -155,16 +157,16 @@ private struct CategoryRow: View {
                 Text(category.name)
                     .font(.headline)
             }
+            Spacer()
             if let budget = category.monthlyBudget {
-                Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(formattedBudget(budget))
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                    Text("/ mo")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                }
+                Text(formattedBudget(budget))
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Monthly budget \(formattedBudget(budget))")
+            } else {
+                Text("No limit")
+                    .font(.subheadline)
+                    .foregroundStyle(.tertiary)
             }
         }
         .accessibilityIdentifier("\(AID.Categories.categoryRow).\(category.name)")
@@ -180,7 +182,7 @@ private struct CategoryRow: View {
     }
 
     private func formattedBudget(_ minorUnits: Int64) -> String {
-        TransactionAmountFormatter.decimalString(fromMinorUnits: minorUnits)
+        TransactionAmountFormatter.string(fromMinorUnits: minorUnits, currencyCode: currencyCode)
     }
 }
 

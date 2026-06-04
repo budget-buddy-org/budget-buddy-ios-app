@@ -22,7 +22,7 @@ final class TransactionEditorUITests: UITestCase {
         XCTAssertTrue(waitFor(typePicker))
         // Expense is the default — no need to switch.
 
-        let amountField = app.textFields.firstMatch
+        let amountField = app.textFields.matching(identifier: "transactionEditor.amountField").firstMatch
         amountField.tap()
         amountField.typeText("42")
 
@@ -41,7 +41,7 @@ final class TransactionEditorUITests: UITestCase {
         XCTAssertTrue(waitFor(typePicker))
         typePicker.buttons["Income"].tap()
 
-        let amountField = app.textFields.firstMatch
+        let amountField = app.textFields.matching(identifier: "transactionEditor.amountField").firstMatch
         amountField.tap()
         amountField.typeText("100")
 

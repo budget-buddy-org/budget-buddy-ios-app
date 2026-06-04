@@ -13,7 +13,7 @@ struct DashboardSummaryTests {
 
     @Test("empty transaction list produces zero totals and empty breakdowns")
     func emptyTransactions() async throws {
-        let summary = try await makeRepository(transactions: []).fetchSummary(year: 2025, month: 6)
+        let summary = try await makeRepository(transactions: []).fetchSummary(in: nil)
         #expect(summary.totalExpense == 0)
         #expect(summary.totalIncome == 0)
         #expect(summary.breakdowns.isEmpty)
@@ -26,7 +26,7 @@ struct DashboardSummaryTests {
             makeTransaction(amount: 1000, type: .expense, currency: "USD", categoryId: groceriesId),
             makeTransaction(amount: 500, type: .expense, currency: "USD", categoryId: groceriesId),
         ]
-        let summary = try await makeRepository(transactions: txns).fetchSummary(year: 2025, month: 6)
+        let summary = try await makeRepository(transactions: txns).fetchSummary(in: nil)
         #expect(summary.totalExpense == 1500)
         #expect(summary.totalIncome == 0)
     }
@@ -36,7 +36,7 @@ struct DashboardSummaryTests {
         let txns = [
             makeTransaction(amount: 100_000, type: .income, currency: "USD", categoryId: groceriesId),
         ]
-        let summary = try await makeRepository(transactions: txns).fetchSummary(year: 2025, month: 6)
+        let summary = try await makeRepository(transactions: txns).fetchSummary(in: nil)
         #expect(summary.totalIncome == 100_000)
         #expect(summary.totalExpense == 0)
     }
@@ -48,7 +48,7 @@ struct DashboardSummaryTests {
             makeTransaction(amount: 2000, type: .expense, currency: "USD", categoryId: groceriesId),
             makeTransaction(amount: 1500, type: .expense, currency: "USD", categoryId: transportId),
         ]
-        let summary = try await makeRepository(transactions: txns).fetchSummary(year: 2025, month: 6)
+        let summary = try await makeRepository(transactions: txns).fetchSummary(in: nil)
         #expect(summary.totalIncome == 50_000)
         #expect(summary.totalExpense == 3500)
     }
@@ -62,13 +62,13 @@ struct DashboardSummaryTests {
             makeTransaction(amount: 200, type: .expense, currency: "EUR", categoryId: groceriesId),
             makeTransaction(amount: 300, type: .expense, currency: "EUR", categoryId: transportId),
         ]
-        let summary = try await makeRepository(transactions: txns).fetchSummary(year: 2025, month: 6)
+        let summary = try await makeRepository(transactions: txns).fetchSummary(in: nil)
         #expect(summary.currency == "EUR")
     }
 
     @Test("falls back to USD when no transactions are present")
     func fallbackCurrencyUSD() async throws {
-        let summary = try await makeRepository(transactions: []).fetchSummary(year: 2025, month: 6)
+        let summary = try await makeRepository(transactions: []).fetchSummary(in: nil)
         #expect(summary.currency == "USD")
     }
 
@@ -85,7 +85,7 @@ struct DashboardSummaryTests {
             BudgetBuddyContracts.Category(id: transportId, name: "Transport"),
         ]
         let summary = try await makeRepository(transactions: txns, categories: categories)
-            .fetchSummary(year: 2025, month: 6)
+            .fetchSummary(in: nil)
 
         let expenses = summary.breakdowns.map(\.totalExpense)
         #expect(expenses == expenses.sorted(by: >))
@@ -97,7 +97,7 @@ struct DashboardSummaryTests {
         let txns = [makeTransaction(amount: 100, type: .expense, currency: "USD", categoryId: groceriesId)]
         let categories = [BudgetBuddyContracts.Category(id: groceriesId, name: "Groceries")]
         let summary = try await makeRepository(transactions: txns, categories: categories)
-            .fetchSummary(year: 2025, month: 6)
+            .fetchSummary(in: nil)
 
         let breakdown = try #require(summary.breakdowns.first)
         #expect(breakdown.categoryName == "Groceries")
@@ -108,7 +108,7 @@ struct DashboardSummaryTests {
         let unknownId = UUID()
         let txns = [makeTransaction(amount: 100, type: .expense, currency: "USD", categoryId: unknownId)]
         let summary = try await makeRepository(transactions: txns, categories: [])
-            .fetchSummary(year: 2025, month: 6)
+            .fetchSummary(in: nil)
 
         let breakdown = try #require(summary.breakdowns.first)
         #expect(breakdown.categoryName == "Unknown")
@@ -120,7 +120,7 @@ struct DashboardSummaryTests {
             makeTransaction(amount: 1000, type: .expense, currency: "USD", categoryId: groceriesId),
             makeTransaction(amount: 5000, type: .income, currency: "USD", categoryId: groceriesId),
         ]
-        let summary = try await makeRepository(transactions: txns).fetchSummary(year: 2025, month: 6)
+        let summary = try await makeRepository(transactions: txns).fetchSummary(in: nil)
 
         let breakdown = try #require(summary.breakdowns.first { $0.categoryId == groceriesId })
         #expect(breakdown.totalExpense == 1000)
@@ -134,7 +134,7 @@ struct DashboardSummaryTests {
         let txns = (0..<10).map { i in
             makeTransaction(amount: Int64(100 * (i + 1)), type: .expense, currency: "USD", categoryId: groceriesId)
         }
-        let summary = try await makeRepository(transactions: txns).fetchSummary(year: 2025, month: 6)
+        let summary = try await makeRepository(transactions: txns).fetchSummary(in: nil)
         #expect(summary.recentTransactions.count <= 5)
     }
 
@@ -143,19 +143,43 @@ struct DashboardSummaryTests {
         let txns = [makeTransaction(amount: 100, type: .expense, currency: "USD", categoryId: groceriesId)]
         let categories = [BudgetBuddyContracts.Category(id: groceriesId, name: "Groceries")]
         let summary = try await makeRepository(transactions: txns, categories: categories)
-            .fetchSummary(year: 2025, month: 6)
+            .fetchSummary(in: nil)
 
         let recent = try #require(summary.recentTransactions.first)
         #expect(recent.categoryName == "Groceries")
     }
 
-    // MARK: - Month components
+    // MARK: - Interval
 
-    @Test("summary preserves the requested year and month in DateComponents")
-    func monthComponentsPreserved() async throws {
-        let summary = try await makeRepository(transactions: []).fetchSummary(year: 2025, month: 3)
-        #expect(summary.month.year == 2025)
-        #expect(summary.month.month == 3)
+    @Test("summary preserves the requested interval")
+    func intervalPreserved() async throws {
+        let calendar = Calendar.current
+        let march = try #require(
+            calendar.date(from: DateComponents(year: 2025, month: 3, day: 15))
+                .flatMap { calendar.dateInterval(of: .month, for: $0) }
+        )
+        let summary = try await makeRepository(transactions: []).fetchSummary(in: march)
+        #expect(summary.interval == march)
+    }
+
+    // MARK: - Pagination
+
+    @Test("aggregates transactions across every page, past the former 2000-item cap")
+    func aggregatesAllPagesBeyondCap() async throws {
+        let categoryId = UUID()
+        let count = 2100 // past the old 10 × 200 = 2000 hard cap
+        let txns = (0..<count).map { _ in
+            makeTransaction(amount: 100, type: .expense, currency: "USD", categoryId: categoryId)
+        }
+        let repository = LiveDashboardRepository(
+            transactionsRepository: PagingTransactionsRepository(transactions: txns),
+            categoriesRepository: FixedCategoriesRepository(categories: [])
+        )
+
+        let summary = try await repository.fetchSummary(in: nil)
+
+        // The old hard cap would have stopped summing at 200_000.
+        #expect(summary.totalExpense == Int64(count) * 100)
     }
 
     // MARK: - Helpers

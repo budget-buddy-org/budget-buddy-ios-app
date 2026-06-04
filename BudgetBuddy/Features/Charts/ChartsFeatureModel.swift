@@ -18,56 +18,6 @@ final class ChartsFeatureModel {
         case error(AppError)
     }
 
-    enum TimeRange: String, CaseIterable, Identifiable {
-        case thisMonth
-        case lastMonth
-        case threeMonths
-        case sixMonths
-        case year
-        case all
-
-        var id: String { rawValue }
-
-        var title: String {
-            switch self {
-            case .thisMonth: return "This Month"
-            case .lastMonth: return "Last Month"
-            case .threeMonths: return "3M"
-            case .sixMonths: return "6M"
-            case .year: return "Year"
-            case .all: return "All"
-            }
-        }
-
-        /// Date interval for the range, or `nil` for "all time".
-        func interval(now: Date = .now, calendar: Calendar = .current) -> DateInterval? {
-            switch self {
-            case .all:
-                return nil
-            case .thisMonth:
-                return calendar.dateInterval(of: .month, for: now)
-            case .lastMonth:
-                guard let lastMonth = calendar.date(byAdding: .month, value: -1, to: now) else { return nil }
-                return calendar.dateInterval(of: .month, for: lastMonth)
-            case .threeMonths:
-                return Self.trailingInterval(months: 3, now: now, calendar: calendar)
-            case .sixMonths:
-                return Self.trailingInterval(months: 6, now: now, calendar: calendar)
-            case .year:
-                return Self.trailingInterval(months: 12, now: now, calendar: calendar)
-            }
-        }
-
-        private static func trailingInterval(months: Int, now: Date, calendar: Calendar) -> DateInterval? {
-            guard let end = calendar.dateInterval(of: .month, for: now)?.end,
-                  let startMonth = calendar.date(byAdding: .month, value: -(months - 1), to: now),
-                  let start = calendar.dateInterval(of: .month, for: startMonth)?.start else {
-                return nil
-            }
-            return DateInterval(start: start, end: end)
-        }
-    }
-
     // MARK: - Chart series
 
     struct CategorySlice: Identifiable {
@@ -152,7 +102,8 @@ final class ChartsFeatureModel {
         state = .loading
         do {
             async let categories = fetchAllCategories()
-            let transactions = try await fetchAllTransactions(in: selectedRange.interval(calendar: calendar))
+            let interval = selectedRange.interval(calendar: calendar)
+            let transactions = try await transactionsRepository.allTransactions(start: interval?.start, end: interval?.end)
             categoryNames = Dictionary(uniqueKeysWithValues: (try await categories).map { ($0.id, $0.name) })
             loadedTransactions = transactions
 
@@ -244,31 +195,10 @@ final class ChartsFeatureModel {
     }
 
     private func mostCommonCurrency(in transactions: [Transaction]) -> String? {
-        var counts: [String: Int] = [:]
-        for txn in transactions { counts[txn.currency, default: 0] += 1 }
-        return counts.max { $0.value < $1.value }?.key
+        CurrencyResolver.dominant(in: transactions)
     }
 
-    // MARK: - Fetching (paginate like DashboardRepository)
-
-    private func fetchAllTransactions(in interval: DateInterval?) async throws -> [Transaction] {
-        var all: [Transaction] = []
-        var page = 0
-        let size = 200
-        while true {
-            let query = TransactionListQuery(
-                page: page,
-                size: size,
-                start: interval?.start,
-                end: interval?.end
-            )
-            let result = try await transactionsRepository.list(query: query)
-            all.append(contentsOf: result.items)
-            if result.items.count < size { break }
-            page += 1
-        }
-        return all
-    }
+    // MARK: - Fetching
 
     private func fetchAllCategories() async throws -> [Category] {
         try await categoriesRepository.fetchAll()

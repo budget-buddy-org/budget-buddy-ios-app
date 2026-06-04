@@ -19,14 +19,10 @@ final class DashboardFeatureModel {
     private(set) var summary: DashboardSummary?
     private(set) var viewState: ViewState = .idle
     private(set) var isRefreshing = false
-    var selectedMonth: DateComponents = DashboardFeatureModel.currentMonth()
+    var selectedRange: TimeRange = .thisMonth
 
     init(repository: DashboardRepository? = nil) {
         self.repository = repository ?? Container.shared.dashboardRepository()
-    }
-
-    private static func currentMonth() -> DateComponents {
-        Calendar.current.dateComponents([.year, .month], from: .now)
     }
 
     func loadIfNeeded() async {
@@ -38,11 +34,10 @@ final class DashboardFeatureModel {
     }
 
     func reload() async {
-        Logger.UI.debug("dashboard: reload month=\(String(describing: self.selectedMonth))")
+        Logger.UI.debug("dashboard: reload range=\(self.selectedRange.rawValue)")
         viewState = .loading
         do {
-            guard let year = selectedMonth.year, let month = selectedMonth.month else { return }
-            let result = try await repository.fetchSummary(year: year, month: month)
+            let result = try await repository.fetchSummary(in: selectedRange.interval())
             summary = result
             viewState = result.breakdowns.isEmpty ? .empty : .loaded
             Logger.UI.debug("dashboard: loaded summary")
@@ -59,8 +54,8 @@ final class DashboardFeatureModel {
         await reload()
     }
 
-    func monthChanged() {
-        Logger.UI.debug("dashboard: month changed to \(String(describing: self.selectedMonth))")
+    func rangeChanged() {
+        Logger.UI.debug("dashboard: range changed to \(self.selectedRange.rawValue)")
         viewState = .idle
         summary = nil
     }

@@ -6,11 +6,13 @@ struct ChartsRootView: View {
     @State private var model = ChartsFeatureModel()
 
     var body: some View {
+        @Bindable var model = model
         content
             .navigationTitle("Charts")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    rangeMenu
+                    TimeRangeMenu(selection: $model.selectedRange)
+                        .accessibilityIdentifier(AID.Charts.rangeMenuButton)
                 }
             }
             .task { await model.loadIfNeeded() }
@@ -35,7 +37,7 @@ struct ChartsRootView: View {
         case .error(let error):
             ContentUnavailableView {
                 Label(
-                    error.isTransport ? "Service Unavailable" : "Couldn't Load Charts",
+                    error.isTransport ? "Service Unavailable" : "Couldn’t Load Charts",
                     systemImage: error.isTransport ? "exclamationmark.icloud" : "exclamationmark.triangle"
                 )
             } description: {
@@ -79,17 +81,6 @@ struct ChartsRootView: View {
             }
             .padding()
         }
-    }
-
-    private var rangeMenu: some View {
-        Menu {
-            ForEach(ChartsFeatureModel.TimeRange.allCases) { range in
-                Button(range.title) { model.selectedRange = range }
-            }
-        } label: {
-            Label(model.selectedRange.title, systemImage: "calendar")
-        }
-        .accessibilityIdentifier(AID.Charts.rangeMenuButton)
     }
 
     private var currencyPicker: some View {

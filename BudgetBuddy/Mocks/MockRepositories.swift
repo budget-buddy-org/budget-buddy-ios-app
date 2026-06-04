@@ -54,7 +54,7 @@ nonisolated struct MockTransactionsRepository: TransactionsRepository {
 }
 
 nonisolated struct MockDashboardRepository: DashboardRepository {
-    func fetchSummary(year: Int, month: Int) async throws -> DashboardSummary { .preview }
+    func fetchSummary(in _: DateInterval?) async throws -> DashboardSummary { .preview }
 }
 
 // MARK: - Mock ConnectivityMonitor

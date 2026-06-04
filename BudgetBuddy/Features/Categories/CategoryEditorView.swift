@@ -7,10 +7,11 @@ struct CategoryEditorView: View {
     @State private var budgetText = ""
 
     var body: some View {
+        @Bindable var model = model
         NavigationStack {
             Form {
                 Section("Name") {
-                    TextField("Category name", text: nameBinding)
+                    TextField("Category name", text: $model.editorDraft.name)
                         .accessibilityIdentifier(AID.CategoryEditor.nameField)
                 }
 
@@ -33,7 +34,9 @@ struct CategoryEditorView: View {
                 }
             }
             .navigationTitle(title)
-#if os(macOS)
+#if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+#elseif os(macOS)
             .formStyle(.grouped)
 #endif
             .toolbar {
@@ -53,6 +56,7 @@ struct CategoryEditorView: View {
                             }
                         }
                     }
+                    .buttonStyle(.borderedProminent)
                     .disabled(model.isSaving)
                     .accessibilityIdentifier(AID.CategoryEditor.saveButton)
                 }
@@ -82,13 +86,6 @@ struct CategoryEditorView: View {
         case .create: "Create"
         case .edit: "Save"
         }
-    }
-
-    private var nameBinding: Binding<String> {
-        Binding(
-            get: { model.editorDraft.name },
-            set: { model.editorDraft.name = $0 }
-        )
     }
 }
 

@@ -2,6 +2,21 @@ import SwiftUI
 import Charts
 import BudgetBuddyContracts
 
+// MARK: - Empty state
+
+/// Compact placeholder for an individual chart section. Kept small (rather than a
+/// full `ContentUnavailableView`) because several sections can be empty at once.
+struct ChartEmptyState: View {
+    let message: String
+
+    var body: some View {
+        Text(message)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, minHeight: 120)
+    }
+}
+
 // MARK: - Section wrapper
 
 struct ChartSection<Content: View>: View {
@@ -133,12 +148,7 @@ struct CategoryDonutChart: View {
     }
 
     private var emptyState: some View {
-        ContentUnavailableView(
-            "No Spending",
-            systemImage: "chart.pie",
-            description: Text("No expenses in this period.")
-        )
-        .frame(minHeight: 200)
+        ChartEmptyState(message: "No expenses in this period.")
     }
 }
 
@@ -156,17 +166,20 @@ struct IncomeExpenseBarChart: View {
                     y: .value("Income", entry.income)
                 )
                 .position(by: .value("Type", "Income"))
-                .foregroundStyle(.green)
+                .foregroundStyle(AmountStyle.summaryColor(for: .income))
 
                 BarMark(
                     x: .value("Month", entry.month, unit: .month),
                     y: .value("Expense", entry.expense)
                 )
                 .position(by: .value("Type", "Expense"))
-                .foregroundStyle(.red)
+                .foregroundStyle(AmountStyle.summaryColor(for: .expense))
             }
         }
-        .chartForegroundStyleScale(["Income": Color.green, "Expense": Color.red])
+        .chartForegroundStyleScale([
+            "Income": AmountStyle.summaryColor(for: .income),
+            "Expense": AmountStyle.summaryColor(for: .expense)
+        ])
         .chartXAxis {
             AxisMarks(values: .stride(by: .month)) { value in
                 AxisValueLabel(format: .dateTime.month(.abbreviated))
@@ -213,10 +226,7 @@ struct TopCategoriesBarChart: View {
 
     var body: some View {
         if top.isEmpty {
-            Text("No expenses in this period.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, minHeight: 120)
+            ChartEmptyState(message: "No expenses in this period.")
         } else {
             Chart(top) { slice in
                 BarMark(
@@ -226,7 +236,7 @@ struct TopCategoriesBarChart: View {
                 .foregroundStyle(slice.color)
                 .annotation(position: .trailing, alignment: .leading) {
                     Text(TransactionAmountFormatter.string(fromMinorUnits: slice.total, currencyCode: currency))
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -246,17 +256,14 @@ struct DailySpendingBarChart: View {
 
     var body: some View {
         if data.isEmpty {
-            Text("No spending in this period.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, minHeight: 120)
+            ChartEmptyState(message: "No spending in this period.")
         } else {
             Chart(data) { entry in
                 BarMark(
                     x: .value("Day", entry.day, unit: .day),
                     y: .value("Expense", entry.expense)
                 )
-                .foregroundStyle(.orange)
+                .foregroundStyle(AmountStyle.summaryColor(for: .expense))
             }
             .frame(height: 220)
         }

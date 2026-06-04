@@ -48,9 +48,9 @@ final class RootCoordinator {
         var systemImage: String {
             switch self {
             case .dashboard:
-                "chart.pie"
+                "square.grid.2x2"
             case .transactions:
-                "list.bullet.rectangle"
+                "arrow.left.arrow.right"
             case .categories:
                 "tag"
             case .charts:
@@ -59,6 +59,10 @@ final class RootCoordinator {
                 "gearshape"
             }
         }
+
+        /// Primary destinations shown in the iPhone tab bar. Charts is reached
+        /// from a button on the Dashboard instead (it stays in the iPad/macOS sidebar).
+        static var primary: [AppSection] { allCases.filter { $0 != .charts } }
     }
 
     private let bootstrapper: any AppBootstrapping
