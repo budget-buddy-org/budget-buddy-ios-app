@@ -65,7 +65,9 @@ struct TransactionsRootView: View {
                             Task { await model.confirmDelete(transactionID: id) }
                         }
                     }
-                    Button("Cancel", role: .cancel) {}
+                    Button("Cancel", role: .cancel) {
+                        // no-op: a .cancel button only needs to dismiss the dialog
+                    }
                 }, message: {
                     Text("This action cannot be undone.")
                 }

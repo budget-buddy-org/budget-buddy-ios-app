@@ -15,7 +15,10 @@ final class NWConnectivityMonitor: ConnectivityMonitor {
 
     @MainActor private(set) var isConnected: Bool = true
 
-    nonisolated init() {}
+    nonisolated init() {
+        // no-op: declared only to provide a nonisolated initializer; the @Observable
+        // macro would otherwise synthesize a MainActor-isolated one.
+    }
 
     nonisolated func startMonitoring() {
         monitor.pathUpdateHandler = { [weak self] path in

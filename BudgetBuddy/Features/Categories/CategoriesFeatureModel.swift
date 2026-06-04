@@ -78,23 +78,23 @@ final class CategoriesFeatureModel {
 
     func loadIfNeeded() async {
         guard viewState == .idle else {
-            Logger.UI.debug("categories: loadIfNeeded skipped, state=\(String(describing: self.viewState))")
+            Logger.ui.debug("categories: loadIfNeeded skipped, state=\(String(describing: self.viewState))")
             return
         }
         await reload()
     }
 
     func reload() async {
-        Logger.UI.debug("categories: reload")
+        Logger.ui.debug("categories: reload")
         viewState = .loading
         do {
             async let currency: Void = refreshDisplayCurrency()
             let page = try await repository.fetchFirstPage()
             applyPage(page)
             await currency
-            Logger.UI.debug("categories: loaded \(page.items.count) items")
+            Logger.ui.debug("categories: loaded \(page.items.count) items")
         } catch {
-            Logger.UI.error("categories: reload error — \(error)")
+            Logger.ui.error("categories: reload error — \(error)")
             categories.removeAll()
             pageMeta = nil
             viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
@@ -116,12 +116,12 @@ final class CategoriesFeatureModel {
 
         do {
             let nextPage = pageMeta.page + 1
-            Logger.UI.debug("categories: loadMore page=\(nextPage)")
+            Logger.ui.debug("categories: loadMore page=\(nextPage)")
             let page = try await repository.fetchPage(nextPage)
             categories.append(contentsOf: page.items)
             self.pageMeta = page.meta
         } catch {
-            Logger.UI.error("categories: loadMore error — \(error)")
+            Logger.ui.error("categories: loadMore error — \(error)")
             if case .loaded = viewState {
                 viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
             }
@@ -168,7 +168,7 @@ final class CategoriesFeatureModel {
         guard let categoryId = deleteConfirmationID else { return }
         deleteConfirmationID = nil
 
-        Logger.UI.debug("categories: confirmDelete id=\(categoryId)")
+        Logger.ui.debug("categories: confirmDelete id=\(categoryId)")
         let snapshot = categories
         categories.removeAll { $0.id == categoryId }
         if categories.isEmpty {
@@ -179,7 +179,7 @@ final class CategoriesFeatureModel {
             try await repository.delete(categoryId: categoryId)
             await reloadAfterMutation()
         } catch {
-            Logger.UI.error("categories: delete error — \(error)")
+            Logger.ui.error("categories: delete error — \(error)")
             categories = snapshot
             viewState = snapshot.isEmpty ? .empty : .loaded
             editorErrorMessage = error.localizedDescription
@@ -200,17 +200,17 @@ final class CategoriesFeatureModel {
         do {
             switch editorMode {
             case .create:
-                Logger.UI.debug("categories: saveEditor create")
+                Logger.ui.debug("categories: saveEditor create")
                 _ = try await repository.create(name: trimmedName, monthlyBudget: editorDraft.monthlyBudget)
             case .edit(let categoryId):
-                Logger.UI.debug("categories: saveEditor edit id=\(categoryId)")
+                Logger.ui.debug("categories: saveEditor edit id=\(categoryId)")
                 _ = try await repository.update(categoryId: categoryId, name: trimmedName, monthlyBudget: editorDraft.monthlyBudget)
             }
-            Logger.UI.info("categories: saved successfully")
+            Logger.ui.info("categories: saved successfully")
             presentedSheet = nil
             await reloadAfterMutation()
         } catch {
-            Logger.UI.error("categories: save error — \(error)")
+            Logger.ui.error("categories: save error — \(error)")
             editorErrorMessage = error.localizedDescription
         }
     }
@@ -226,7 +226,7 @@ final class CategoriesFeatureModel {
             let page = try await transactionsRepository.list(query: TransactionListQuery(size: 50))
             displayCurrency = CurrencyResolver.primary(from: page.items)
         } catch {
-            Logger.UI.debug("categories: displayCurrency fetch failed — \(error)")
+            Logger.ui.debug("categories: displayCurrency fetch failed — \(error)")
         }
     }
 

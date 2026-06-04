@@ -27,22 +27,22 @@ final class DashboardFeatureModel {
 
     func loadIfNeeded() async {
         guard viewState == .idle else {
-            Logger.UI.debug("dashboard: loadIfNeeded skipped, state=\(String(describing: self.viewState))")
+            Logger.ui.debug("dashboard: loadIfNeeded skipped, state=\(String(describing: self.viewState))")
             return
         }
         await reload()
     }
 
     func reload() async {
-        Logger.UI.debug("dashboard: reload range=\(self.selectedRange.rawValue)")
+        Logger.ui.debug("dashboard: reload range=\(self.selectedRange.rawValue)")
         viewState = .loading
         do {
             let result = try await repository.fetchSummary(in: selectedRange.interval())
             summary = result
             viewState = result.breakdowns.isEmpty ? .empty : .loaded
-            Logger.UI.debug("dashboard: loaded summary")
+            Logger.ui.debug("dashboard: loaded summary")
         } catch {
-            Logger.UI.error("dashboard: reload error — \(error)")
+            Logger.ui.error("dashboard: reload error — \(error)")
             summary = nil
             viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
         }
@@ -55,7 +55,7 @@ final class DashboardFeatureModel {
     }
 
     func rangeChanged() {
-        Logger.UI.debug("dashboard: range changed to \(self.selectedRange.rawValue)")
+        Logger.ui.debug("dashboard: range changed to \(self.selectedRange.rawValue)")
         viewState = .idle
         summary = nil
     }

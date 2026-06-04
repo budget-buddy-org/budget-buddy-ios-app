@@ -51,9 +51,9 @@ final class TransactionsFeatureModel {
         var type: TransactionType?
         var sort: TransactionsAPI.Sort_listTransactions = .desc
 
-        static let `default` = Filters()
+        static let empty = Filters()
 
-        var isDefault: Bool { self == .default }
+        var isEmpty: Bool { self == .empty }
     }
 
     /// A single calendar day's worth of transactions, used to render the list in
@@ -92,8 +92,8 @@ final class TransactionsFeatureModel {
     private(set) var categoryCreationErrorMessage: String?
     var newCategoryName: String = ""
     private(set) var pageMeta: PaginationMeta?
-    private(set) var activeFilters: Filters = .default
-    var draftFilters: Filters = .default
+    private(set) var activeFilters: Filters = .empty
+    var draftFilters: Filters = .empty
     private(set) var presentedSheet: Sheet?
     private(set) var deleteConfirmationID: UUID?
     var editorDraft = TransactionDraft()
@@ -138,7 +138,7 @@ final class TransactionsFeatureModel {
 
     func loadIfNeeded() async {
         guard viewState == .idle else {
-            Logger.UI.debug("transactions: loadIfNeeded skipped, state=\(String(describing: self.viewState))")
+            Logger.ui.debug("transactions: loadIfNeeded skipped, state=\(String(describing: self.viewState))")
             return
         }
         await loadCategoriesIfNeeded()
@@ -146,14 +146,14 @@ final class TransactionsFeatureModel {
     }
 
     func reload() async {
-        Logger.UI.debug("transactions: reload page=0")
+        Logger.ui.debug("transactions: reload page=0")
         viewState = .loading
         do {
             let page = try await transactionsRepository.list(query: currentQuery(page: 0))
             applyReload(page)
-            Logger.UI.debug("transactions: loaded \(page.items.count) items")
+            Logger.ui.debug("transactions: loaded \(page.items.count) items")
         } catch {
-            Logger.UI.error("transactions: reload error — \(error)")
+            Logger.ui.error("transactions: reload error — \(error)")
             transactions.removeAll()
             pageMeta = nil
             viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
@@ -172,13 +172,13 @@ final class TransactionsFeatureModel {
         defer { isLoadingMore = false }
         do {
             let nextPage = pageMeta.page + 1
-            Logger.UI.debug("transactions: loadMore page=\(nextPage)")
+            Logger.ui.debug("transactions: loadMore page=\(nextPage)")
             let page = try await transactionsRepository.list(query: currentQuery(page: nextPage))
             transactions.append(contentsOf: page.items)
             self.pageMeta = page.meta
             rebuildGroupedTransactions()
         } catch {
-            Logger.UI.error("transactions: loadMore error — \(error)")
+            Logger.ui.error("transactions: loadMore error — \(error)")
             if case .loaded = viewState {
                 viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
             }
@@ -191,14 +191,14 @@ final class TransactionsFeatureModel {
     }
 
     func applyFilters() async {
-        Logger.UI.debug("transactions: applyFilters")
+        Logger.ui.debug("transactions: applyFilters")
         activeFilters = draftFilters
         presentedSheet = nil
         await reload()
     }
 
     func resetDraftFilters() {
-        draftFilters = .default
+        draftFilters = .empty
     }
 
     func presentCreate() async {
@@ -264,7 +264,7 @@ final class TransactionsFeatureModel {
     }
 
     func confirmDelete(transactionID: UUID) async {
-        Logger.UI.debug("transactions: confirmDelete id=\(transactionID)")
+        Logger.ui.debug("transactions: confirmDelete id=\(transactionID)")
         let snapshot = transactions
         transactions.removeAll { $0.id == transactionID }
         rebuildGroupedTransactions()
@@ -276,7 +276,7 @@ final class TransactionsFeatureModel {
             try await transactionsRepository.delete(transactionID: transactionID)
             await reloadAfterMutation()
         } catch {
-            Logger.UI.error("transactions: delete error — \(error)")
+            Logger.ui.error("transactions: delete error — \(error)")
             transactions = snapshot
             rebuildGroupedTransactions()
             viewState = snapshot.isEmpty ? .empty : .loaded
@@ -292,17 +292,17 @@ final class TransactionsFeatureModel {
         do {
             switch editorMode {
             case .create:
-                Logger.UI.debug("transactions: saveEditor create")
+                Logger.ui.debug("transactions: saveEditor create")
                 _ = try await transactionsRepository.create(draft: editorDraft)
             case .edit(let transactionID):
-                Logger.UI.debug("transactions: saveEditor edit id=\(transactionID)")
+                Logger.ui.debug("transactions: saveEditor edit id=\(transactionID)")
                 _ = try await transactionsRepository.update(transactionID: transactionID, draft: editorDraft)
             }
-            Logger.UI.info("transactions: saved successfully")
+            Logger.ui.info("transactions: saved successfully")
             presentedSheet = nil
             await reloadAfterMutation()
         } catch {
-            Logger.UI.error("transactions: save error — \(error)")
+            Logger.ui.error("transactions: save error — \(error)")
             editorErrorMessage = error.localizedDescription
         }
     }
