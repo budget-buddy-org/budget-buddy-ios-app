@@ -181,7 +181,7 @@ Prefix every commit with one or more brackets indicating the component (and opti
 [CI] Bump Xcode version to 16.3
 ```
 
-Multiple components in one commit: list all that apply — `[Transactions][Categories]`.
+**Multiple components:** If a commit touches more than one component, either pick the most general tag that covers all the changes (e.g. `[UI]` for a broad visual pass), or split the work into separate commits — one per component. Avoid stacking more than one component tag on a single commit line; a message like `[Nav][Dashboard][Charts][Categories][Transactions]` is a signal the commit should be split.
 
 ---
 
