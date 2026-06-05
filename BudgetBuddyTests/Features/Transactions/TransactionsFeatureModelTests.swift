@@ -132,6 +132,32 @@ struct TransactionsFeatureModelTests {
         #expect(model.editorErrorMessage != nil, "An error message should be set after a failed delete")
     }
 
+    @Test("deleting a day's only transaction drops that day group and keeps the other day (issue #73)")
+    func deleteRemovesEmptyDayGroup() async {
+        let today = Calendar.current.startOfDay(for: .now)
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: today)!
+
+        let soleTodayTxn = makeTransaction(amount: 1200, date: today)
+        let items = [
+            soleTodayTxn,
+            makeTransaction(amount: 450, date: yesterday),
+            makeTransaction(amount: 100_000, date: yesterday),
+        ]
+        let model = makeModel(transactionsRepo: MutableTransactionsRepo(items: items))
+
+        await model.reload()
+        #expect(model.groupedTransactions.count == 2)
+
+        await model.confirmDelete(transactionID: soleTodayTxn.id)
+
+        // The "today" group must disappear entirely once its only transaction is gone — a
+        // lingering group is what surfaced as the stale ghost header in the UI.
+        #expect(model.groupedTransactions.count == 1)
+        #expect(model.groupedTransactions.contains { $0.id == today } == false)
+        #expect(model.groupedTransactions.first?.id == yesterday)
+        #expect(model.groupedTransactions.first?.transactions.count == 2)
+    }
+
     // MARK: - Filter chips & active state
 
     @Test("no chips and hasActiveFilters is false when no filters are active")

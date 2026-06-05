@@ -99,6 +99,32 @@ struct SinglePageWithMoreRepo: TransactionsRepository {
     func invalidatedQuery(from query: TransactionListQuery) -> TransactionListQuery { query }
 }
 
+/// Holds a mutable backing store: `delete()` removes the item so subsequent `list()` calls
+/// (e.g. the reload `confirmDelete` runs after a successful delete) reflect the deletion.
+final class MutableTransactionsRepo: TransactionsRepository, @unchecked Sendable {
+    private var items: [Transaction]
+
+    init(items: [Transaction]) {
+        self.items = items
+    }
+
+    func list(query: TransactionListQuery) async throws -> PaginatedTransactions {
+        PaginatedTransactions(items: items, meta: PaginationMeta(page: 0, size: 20, total: Int64(items.count)))
+    }
+    func get(transactionID: UUID) async throws -> Transaction {
+        guard let match = items.first(where: { $0.id == transactionID }) else {
+            throw AppError.transport("not found")
+        }
+        return match
+    }
+    func create(draft: TransactionDraft) async throws -> Transaction { throw AppError.transport("stub") }
+    func update(transactionID: UUID, draft: TransactionDraft) async throws -> Transaction { throw AppError.transport("stub") }
+    func delete(transactionID: UUID) async throws {
+        items.removeAll { $0.id == transactionID }
+    }
+    func invalidatedQuery(from query: TransactionListQuery) -> TransactionListQuery { query }
+}
+
 /// Returns items on `list()` but throws on `delete()`.
 struct FailOnDeleteRepo: TransactionsRepository {
     let items: [Transaction]
