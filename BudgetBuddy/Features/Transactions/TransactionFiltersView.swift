@@ -61,6 +61,10 @@ struct TransactionFiltersView: View {
                     Button("Reset") {
                         model.resetDraftFilters()
                     }
+                    // Only actionable when there's something to clear, so it no longer
+                    // reads as an always-available destructive action.
+                    .disabled(model.draftFilters.isEmpty)
+                    .accessibilityIdentifier(AID.Transactions.filtersResetButton)
                 }
 
                 ToolbarItem(placement: .confirmationAction) {
@@ -72,6 +76,8 @@ struct TransactionFiltersView: View {
                     }
                 }
             }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
     }
 

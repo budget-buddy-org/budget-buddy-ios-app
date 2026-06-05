@@ -132,68 +132,112 @@ struct TransactionsFeatureModelTests {
         #expect(model.editorErrorMessage != nil, "An error message should be set after a failed delete")
     }
 
-    // MARK: - Filter summary
+    // MARK: - Filter chips & active state
 
-    @Test("activeFilterSummary is nil when no filters are active")
-    func filterSummaryNilByDefault() {
+    @Test("no chips and hasActiveFilters is false when no filters are active")
+    func chipsEmptyByDefault() {
         let model = makeModel(transactionsRepo: EmptyTransactionsRepo())
-        #expect(model.activeFilterSummary == nil)
+        #expect(model.activeFilterChips.isEmpty)
+        #expect(model.hasActiveFilters == false)
     }
 
-    @Test("activeFilterSummary includes the search query in quotes")
-    func filterSummaryWithQuery() async {
+    @Test("the search query does not produce a filter chip (it belongs to the search field)")
+    func queryDoesNotProduceChip() async {
         let model = makeModel(transactionsRepo: EmptyTransactionsRepo())
         model.draftFilters.query = "groceries"
         await model.applyFilters()
 
-        let summary = model.activeFilterSummary
-        #expect(summary?.contains("\"groceries\"") == true)
+        #expect(model.activeFilterChips.isEmpty)
+        #expect(model.hasActiveFilters == false)
     }
 
-    @Test("activeFilterSummary includes the transaction type capitalized")
-    func filterSummaryWithType() async {
+    @Test("a type filter produces a capitalized type chip and marks filters active")
+    func typeChip() async {
         let model = makeModel(transactionsRepo: EmptyTransactionsRepo())
         model.draftFilters.type = .expense
         await model.applyFilters()
 
-        #expect(model.activeFilterSummary?.lowercased().contains("expense") == true)
+        #expect(model.hasActiveFilters == true)
+        #expect(model.activeFilterChips.contains { $0.kind == .type && $0.label.lowercased() == "expense" })
     }
 
-    @Test("activeFilterSummary includes 'Oldest first' for ascending sort order")
-    func filterSummaryAscendingSort() async {
+    @Test("ascending sort produces an 'Oldest first' chip; descending (default) produces none")
+    func sortChip() async {
         let model = makeModel(transactionsRepo: EmptyTransactionsRepo())
         model.draftFilters.sort = .asc
         await model.applyFilters()
+        #expect(model.activeFilterChips.contains { $0.kind == .sort && $0.label == "Oldest first" })
 
-        #expect(model.activeFilterSummary?.contains("Oldest first") == true)
-    }
-
-    @Test("activeFilterSummary does not mention sort order for descending (default) sort")
-    func filterSummaryDescendingSortNotMentioned() async {
-        let model = makeModel(transactionsRepo: EmptyTransactionsRepo())
         model.draftFilters.sort = .desc
         await model.applyFilters()
-
-        #expect(model.activeFilterSummary?.contains("Oldest first") != true)
+        #expect(model.activeFilterChips.contains { $0.kind == .sort } == false)
     }
 
-    @Test("activeFilterSummary includes 'Date range' when start or end date is set")
-    func filterSummaryWithDateRange() async {
+    @Test("a start or end date produces a single 'Date range' chip")
+    func dateRangeChip() async {
         let model = makeModel(transactionsRepo: EmptyTransactionsRepo())
         model.draftFilters.start = .now
         await model.applyFilters()
 
-        #expect(model.activeFilterSummary?.contains("Date range") == true)
+        #expect(model.activeFilterChips.filter { $0.kind == .dateRange }.count == 1)
     }
 
-    @Test("activeFilterSummary combines multiple active filters with ' · ' separator")
-    func filterSummaryCombinesMultipleFilters() async {
+    @Test("removeFilter clears only the targeted dimension")
+    func removeFilterClearsOneDimension() async {
+        let model = makeModel(transactionsRepo: EmptyTransactionsRepo())
+        model.draftFilters.type = .expense
+        model.draftFilters.sort = .asc
+        await model.applyFilters()
+
+        await model.removeFilter(.type)
+
+        #expect(model.activeFilters.type == nil)
+        #expect(model.activeFilters.sort == .asc, "sort should remain after removing only the type")
+    }
+
+    @Test("removeFilter(.dateRange) clears both start and end")
+    func removeFilterClearsDateRange() async {
+        let model = makeModel(transactionsRepo: EmptyTransactionsRepo())
+        model.draftFilters.start = .now
+        model.draftFilters.end = .now
+        await model.applyFilters()
+
+        await model.removeFilter(.dateRange)
+
+        #expect(model.activeFilters.start == nil)
+        #expect(model.activeFilters.end == nil)
+    }
+
+    @Test("clearAllFilters clears every dimension but preserves the search query")
+    func clearAllPreservesQuery() async {
         let model = makeModel(transactionsRepo: EmptyTransactionsRepo())
         model.draftFilters.query = "rent"
         model.draftFilters.type = .expense
+        model.draftFilters.start = .now
+        model.draftFilters.sort = .asc
         await model.applyFilters()
 
-        #expect(model.activeFilterSummary?.contains(" · ") == true)
+        await model.clearAllFilters()
+
+        #expect(model.hasActiveFilters == false)
+        #expect(model.activeFilterChips.isEmpty)
+        #expect(model.activeFilters.query == "rent", "the search query should survive Clear All")
+    }
+
+    // MARK: - Search session
+
+    @Test("clearSearch empties results and returns to the idle/blank state")
+    func clearSearchResetsState() async {
+        let model = makeModel(transactionsRepo: FixedTransactionsRepo(items: Transaction.previewList))
+        await model.reload()
+        #expect(!model.transactions.isEmpty)
+
+        model.clearSearch()
+
+        #expect(model.transactions.isEmpty)
+        #expect(model.groupedTransactions.isEmpty)
+        #expect(model.activeFilters.query == nil)
+        #expect(model.viewState == .idle)
     }
 
     // MARK: - Helpers

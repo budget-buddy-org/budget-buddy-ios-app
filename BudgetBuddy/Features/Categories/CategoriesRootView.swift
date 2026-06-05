@@ -153,23 +153,29 @@ private struct CategoryRow: View {
     let onDelete: () -> Void
 
     var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(category.name)
-                    .font(.headline)
+        // A plain-styled Button makes the whole row tappable to edit while keeping the
+        // static row appearance; swipe actions and the context menu stay available.
+        Button(action: onEdit) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(category.name)
+                        .font(.rowTitle)
+                }
+                Spacer()
+                if let budget = category.monthlyBudget {
+                    Text(formattedBudget(budget))
+                        .font(.rowAmount)
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel("Monthly budget \(formattedBudget(budget))")
+                } else {
+                    Text("No limit")
+                        .font(.rowAmount)
+                        .foregroundStyle(.tertiary)
+                }
             }
-            Spacer()
-            if let budget = category.monthlyBudget {
-                Text(formattedBudget(budget))
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel("Monthly budget \(formattedBudget(budget))")
-            } else {
-                Text("No limit")
-                    .font(.subheadline)
-                    .foregroundStyle(.tertiary)
-            }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .accessibilityIdentifier("\(AID.Categories.categoryRow).\(category.name)")
         .swipeActions {
             Button("Delete", role: .destructive, action: onDelete)

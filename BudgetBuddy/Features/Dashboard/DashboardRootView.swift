@@ -214,16 +214,16 @@ private struct RecentTransactionRow: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(transaction.categoryName)
-                    .font(.subheadline)
+                    .font(.rowTitle)
                     .foregroundStyle(.primary)
                 if let desc = transaction.description {
                     Text(desc)
-                        .font(.caption)
+                        .font(.rowSubtitle)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
                 Text(transaction.date, style: .date)
-                    .font(.caption)
+                    .font(.rowMetadata)
                     .foregroundStyle(.tertiary)
                 if transaction.date > .now {
                     ScheduledBadge()
@@ -231,7 +231,7 @@ private struct RecentTransactionRow: View {
             }
             Spacer()
             Text(formattedAmount)
-                .font(.subheadline.monospacedDigit())
+                .font(.rowAmount)
                 .foregroundStyle(AmountStyle.color(for: transaction.type))
         }
     }
@@ -255,25 +255,23 @@ private struct CategoryBreakdownRow: View {
         Button(action: onTap) {
             HStack(spacing: 12) {
                 Text(breakdown.categoryName)
-                    .font(.body)
+                    .font(.rowTitle)
                     .foregroundStyle(.primary)
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 2) {
                     if breakdown.totalExpense > 0 {
                         Text(formattedMinor(breakdown.totalExpense))
+                            .font(.rowAmount)
                             .foregroundStyle(AmountStyle.color(for: .expense))
-                            .monospacedDigit()
-                            .font(.subheadline)
                     }
                     if breakdown.totalIncome > 0 {
                         Text(formattedMinor(breakdown.totalIncome))
+                            .font(.rowAmount)
                             .foregroundStyle(AmountStyle.color(for: .income))
-                            .monospacedDigit()
-                            .font(.subheadline)
                     }
                 }
                 Image(systemName: "chevron.right")
-                    .font(.caption)
+                    .font(.rowMetadata)
                     .foregroundStyle(.tertiary)
             }
             .contentShape(.rect)

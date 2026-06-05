@@ -54,6 +54,29 @@ final class TransactionsFeatureModel {
         static let empty = Filters()
 
         var isEmpty: Bool { self == .empty }
+
+        /// Whether any *non-search* dimension is active (category, date, type, or a
+        /// non-default sort). `query` is excluded because it is surfaced by the search
+        /// field, not by the filter chips/badge.
+        var hasActiveFilters: Bool {
+            categoryId != nil || start != nil || end != nil || type != nil || sort != .desc
+        }
+    }
+
+    /// A single removable active-filter chip rendered on the list. `query` is intentionally
+    /// not represented here — it belongs to the search field.
+    struct FilterChip: Identifiable, Equatable {
+        enum Kind: Hashable {
+            case category
+            case dateRange
+            case type
+            case sort
+        }
+
+        let kind: Kind
+        let label: String
+
+        var id: Kind { kind }
     }
 
     /// A single calendar day's worth of transactions, used to render the list in
@@ -97,6 +120,9 @@ final class TransactionsFeatureModel {
     private(set) var presentedSheet: Sheet?
     private(set) var deleteConfirmationID: UUID?
     var editorDraft = TransactionDraft()
+    /// Snapshot of the draft as the editor was opened, used to detect unsaved edits
+    /// (see `hasEditorChanges`). Captured in `presentCreate`/`presentEdit`.
+    private(set) var originalEditorDraft = TransactionDraft()
     private(set) var editorMode: EditorMode = .create
 
     init(
@@ -112,24 +138,27 @@ final class TransactionsFeatureModel {
         return Int64(transactions.count) < pageMeta.total
     }
 
-    var activeFilterSummary: String? {
-        var parts: [String] = []
-        if let q = activeFilters.query, !q.isEmpty {
-            parts.append("\"\(q)\"")
-        }
+    /// Whether any filter chip is active (drives the toolbar badge and chip-row visibility).
+    /// Excludes the search `query`, which is surfaced by the search field instead.
+    var hasActiveFilters: Bool { activeFilters.hasActiveFilters }
+
+    /// The active filters rendered as removable chips on the list. Order is stable
+    /// (category → date → type → sort) so chips don't reshuffle as the user edits them.
+    var activeFilterChips: [FilterChip] {
+        var chips: [FilterChip] = []
         if let categoryId, let category = categories.first(where: { $0.id == categoryId }) {
-            parts.append(category.name)
+            chips.append(FilterChip(kind: .category, label: category.name))
         }
         if startDate != nil || endDate != nil {
-            parts.append("Date range")
+            chips.append(FilterChip(kind: .dateRange, label: "Date range"))
         }
         if let type = activeFilters.type {
-            parts.append(type.rawValue.capitalized)
+            chips.append(FilterChip(kind: .type, label: type.rawValue.capitalized))
         }
         if activeFilters.sort == .asc {
-            parts.append("Oldest first")
+            chips.append(FilterChip(kind: .sort, label: "Oldest first"))
         }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        return chips
     }
 
     private var categoryId: UUID? { activeFilters.categoryId }
@@ -139,6 +168,10 @@ final class TransactionsFeatureModel {
     /// Whether the current editor draft satisfies the schema rules and can be submitted.
     /// Drives the Save button's enabled state so invalid input never reaches the network.
     var canSaveTransaction: Bool { editorDraft.validationError == nil }
+
+    /// Whether the draft differs from the values the editor opened with. Drives the Save
+    /// button so an unchanged transaction can't be re-submitted.
+    var hasEditorChanges: Bool { editorDraft != originalEditorDraft }
 
     func loadIfNeeded() async {
         guard viewState == .idle else {
@@ -205,6 +238,35 @@ final class TransactionsFeatureModel {
         draftFilters = .empty
     }
 
+    /// Removes a single active-filter dimension directly from the list (chip `x`) and
+    /// reloads immediately — no separate Apply step. The search `query` is preserved.
+    func removeFilter(_ kind: FilterChip.Kind) async {
+        Logger.ui.debug("transactions: removeFilter \(String(describing: kind))")
+        switch kind {
+        case .category:
+            activeFilters.categoryId = nil
+        case .dateRange:
+            activeFilters.start = nil
+            activeFilters.end = nil
+        case .type:
+            activeFilters.type = nil
+        case .sort:
+            activeFilters.sort = .desc
+        }
+        draftFilters = activeFilters
+        await reload()
+    }
+
+    /// Clears every filter dimension in one step (Clear All) and reloads immediately.
+    /// Preserves the search `query`, which is owned by the search field.
+    func clearAllFilters() async {
+        Logger.ui.debug("transactions: clearAllFilters")
+        let query = activeFilters.query
+        activeFilters = Filters(query: query)
+        draftFilters = activeFilters
+        await reload()
+    }
+
     func presentCreate() async {
         await loadCategoriesIfNeeded()
         editorMode = .create
@@ -216,6 +278,7 @@ final class TransactionsFeatureModel {
             date: .now,
             description: ""
         )
+        originalEditorDraft = editorDraft
         editorErrorMessage = nil
         presentedSheet = .editor(.create)
     }
@@ -229,6 +292,7 @@ final class TransactionsFeatureModel {
         do {
             let transaction = try await transactionsRepository.get(transactionID: transactionID)
             editorDraft = TransactionDraft(transaction: transaction)
+            originalEditorDraft = editorDraft
             presentedSheet = .editor(.edit(transactionID))
         } catch {
             viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
@@ -384,6 +448,27 @@ final class TransactionsFeatureModel {
     }
 
     private var searchTask: Task<Void, Never>?
+
+    /// Prepares the dedicated search surface: loads categories (so result rows can show
+    /// category names) and the recent transactions shown by default, before any query is
+    /// typed.
+    func prepareForSearch() async {
+        await loadCategoriesIfNeeded()
+        if viewState == .idle {
+            await reload()
+        }
+    }
+
+    /// Clears the active query and restores the recent-transactions list (the search
+    /// surface's default content) — cancels any in-flight search first.
+    func clearSearch() {
+        searchTask?.cancel()
+        searchTask = Task {
+            activeFilters.query = nil
+            draftFilters.query = nil
+            await reload()
+        }
+    }
 
     func updateSearch(_ text: String) {
         searchTask?.cancel()

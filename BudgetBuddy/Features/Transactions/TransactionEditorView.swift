@@ -118,7 +118,7 @@ struct TransactionEditorView: View {
                         }
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(model.isSaving || !model.canSaveTransaction)
+                    .disabled(model.isSaving || !model.canSaveTransaction || !model.hasEditorChanges)
                     .accessibilityIdentifier(AID.TransactionEditor.saveButton)
                 }
             }
@@ -153,7 +153,11 @@ struct TransactionEditorView: View {
     // MARK: - Amount Entry
 
     private var amountEntry: some View {
-        TextField("0", text: $amountText)
+        // No built-in placeholder: a centered, empty, focused field draws the placeholder
+        // glyph *and* the caret at once, leaving a stray blue bar beside a gray "0". Instead
+        // the focused-empty state shows only the caret, and we render the dimmed "0"
+        // ourselves when the field is empty and unfocused.
+        TextField("", text: $amountText)
             .font(.system(size: amountFontSize, weight: .bold, design: .rounded))
             .multilineTextAlignment(.center)
             .lineLimit(1)
@@ -163,6 +167,14 @@ struct TransactionEditorView: View {
 #endif
             .focused($isAmountFocused)
             .frame(maxWidth: .infinity, minHeight: 80)
+            .overlay {
+                if amountText.isEmpty && !isAmountFocused {
+                    Text("0")
+                        .font(.system(size: amountFontSize, weight: .bold, design: .rounded))
+                        .foregroundStyle(.tertiary)
+                        .allowsHitTesting(false)
+                }
+            }
             .accessibilityLabel("Amount")
             .accessibilityIdentifier(AID.TransactionEditor.amountField)
             .onChange(of: amountText) { _, newValue in

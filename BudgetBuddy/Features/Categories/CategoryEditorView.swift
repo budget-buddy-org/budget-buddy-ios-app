@@ -68,7 +68,7 @@ struct CategoryEditorView: View {
                         }
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(model.isSaving || !model.canSaveCategory || budgetValidationMessage != nil)
+                    .disabled(model.isSaving || !model.canSaveCategory || budgetValidationMessage != nil || !model.hasEditorChanges)
                     .accessibilityIdentifier(AID.CategoryEditor.saveButton)
                 }
             }
