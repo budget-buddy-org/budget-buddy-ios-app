@@ -34,8 +34,14 @@ struct TransactionSearchView: View {
                 }
             }
             // Re-arm presentation each time the tab is shown so re-tapping the pill reopens
-            // the search field (the binding may have been left `false` after a cancel).
-            .onAppear { isSearchPresented = true }
+            // the search field (the binding may have been left `false` after a cancel). Also
+            // reset the query so each session starts fresh on recent transactions rather than
+            // restoring the previous search's text and stale results.
+            .onAppear {
+                searchText = ""
+                model.clearSearch()
+                isSearchPresented = true
+            }
             .task { await model.prepareForSearch() }
             .transactionEditorAndDeletion(model: model)
     }

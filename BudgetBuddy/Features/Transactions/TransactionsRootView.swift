@@ -6,7 +6,6 @@ struct TransactionsRootView: View {
     @Environment(RootCoordinator.self) private var coordinator
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var model = TransactionsFeatureModel()
-    @State private var searchText = ""
 
     var body: some View {
         transactionsContent
@@ -15,7 +14,6 @@ struct TransactionsRootView: View {
             // inline search bar on the Transactions screen.
             .modifier(InlineSearchModifier(
                 isEnabled: horizontalSizeClass == .regular,
-                text: $searchText,
                 onChange: { model.updateSearch($0) }
             ))
             .toolbar {
@@ -167,11 +165,12 @@ private struct FilterChipView: View {
 }
 
 /// Applies `.searchable` only when enabled, so the iPhone (compact) build can omit the
-/// inline search bar in favor of the dedicated search tab.
+/// inline search bar in favor of the dedicated search tab. Owns its own search text so the
+/// host view carries no search state on iPhone, where this modifier is a no-op.
 private struct InlineSearchModifier: ViewModifier {
     let isEnabled: Bool
-    @Binding var text: String
     let onChange: (String) -> Void
+    @State private var text = ""
 
     func body(content: Content) -> some View {
         if isEnabled {

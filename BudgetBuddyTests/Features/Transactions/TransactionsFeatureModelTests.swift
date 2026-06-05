@@ -226,18 +226,21 @@ struct TransactionsFeatureModelTests {
 
     // MARK: - Search session
 
-    @Test("clearSearch empties results and returns to the idle/blank state")
+    @Test("clearSearch clears the active query synchronously")
     func clearSearchResetsState() async {
         let model = makeModel(transactionsRepo: FixedTransactionsRepo(items: Transaction.previewList))
-        await model.reload()
-        #expect(!model.transactions.isEmpty)
+        model.draftFilters.query = "groceries"
+        await model.applyFilters()
+        #expect(model.activeFilters.query == "groceries")
 
+        // clearSearch resets the query immediately and reloads the recent-transactions list
+        // in the background (so the blank-query search surface shows recent items). Only the
+        // synchronous query reset is asserted here; the recent-list reload is covered by the
+        // search UI tests.
         model.clearSearch()
 
-        #expect(model.transactions.isEmpty)
-        #expect(model.groupedTransactions.isEmpty)
         #expect(model.activeFilters.query == nil)
-        #expect(model.viewState == .idle)
+        #expect(model.draftFilters.query == nil)
     }
 
     // MARK: - Helpers

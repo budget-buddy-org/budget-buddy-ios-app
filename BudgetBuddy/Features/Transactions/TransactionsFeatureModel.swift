@@ -146,8 +146,12 @@ final class TransactionsFeatureModel {
     /// (category → date → type → sort) so chips don't reshuffle as the user edits them.
     var activeFilterChips: [FilterChip] {
         var chips: [FilterChip] = []
-        if let categoryId, let category = categories.first(where: { $0.id == categoryId }) {
-            chips.append(FilterChip(kind: .category, label: category.name))
+        if let categoryId {
+            // Fall back to a generic label if the category name can't be resolved yet (e.g.
+            // categories failed to load): the chip must stay visible so a category filter is
+            // always removable, matching the toolbar badge driven by `hasActiveFilters`.
+            let name = categories.first(where: { $0.id == categoryId })?.name ?? "Category"
+            chips.append(FilterChip(kind: .category, label: name))
         }
         if startDate != nil || endDate != nil {
             chips.append(FilterChip(kind: .dateRange, label: "Date range"))
@@ -463,11 +467,12 @@ final class TransactionsFeatureModel {
     /// surface's default content) — cancels any in-flight search first.
     func clearSearch() {
         searchTask?.cancel()
-        searchTask = Task {
-            activeFilters.query = nil
-            draftFilters.query = nil
-            await reload()
-        }
+        // Reset the query synchronously (mirrors `removeFilter`) so callers and tests see the
+        // cleared state immediately; only the reload to the recent-transactions list defers
+        // into the task.
+        activeFilters.query = nil
+        draftFilters.query = nil
+        searchTask = Task { await reload() }
     }
 
     func updateSearch(_ text: String) {
