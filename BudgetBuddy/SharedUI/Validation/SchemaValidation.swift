@@ -1,20 +1,6 @@
 import BudgetBuddyContracts
 import Foundation
 
-extension StringRule {
-    /// The contracts generator emits JS-style regex literals (e.g. `"/^[A-Z]{3}$/"`).
-    /// `Validator` feeds the pattern straight to `NSRegularExpression`, which treats the
-    /// surrounding slashes as literals and never matches — so strip the `/…/` delimiters.
-    var withNormalizedPattern: StringRule {
-        guard let pattern, pattern.count >= 2, pattern.hasPrefix("/"), pattern.hasSuffix("/") else {
-            return self
-        }
-        var copy = self
-        copy.pattern = String(pattern.dropFirst().dropLast())
-        return copy
-    }
-}
-
 /// User-input validation backed by the OpenAPI-generated rules in the contracts
 /// package. The schema is the single source of truth for limits: the actual checks
 /// run through the generated `Validator` and the model `*Rule` constants
@@ -24,7 +10,7 @@ enum SchemaValidation {
     /// Returns a human-readable error for `value` against a string `rule`, or `nil` when valid.
     static func error(for value: String, against rule: StringRule, label: String) -> String? {
         do {
-            _ = try Validator.validate(value, against: rule.withNormalizedPattern)
+            _ = try Validator.validate(value, against: rule)
             return nil
         } catch {
             let kinds = error.kinds

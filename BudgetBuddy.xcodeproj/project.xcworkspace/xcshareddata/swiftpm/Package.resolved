@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/budget-buddy-org/budget-buddy-contracts.git",
       "state" : {
-        "revision" : "0ccc35bf1a70756c4ff78de29b422f554fa3af38",
-        "version" : "6.1.0"
+        "revision" : "90014594926c41989e6a8d6f97e8bc17ddd36850",
+        "version" : "6.1.1"
       }
     },
     {

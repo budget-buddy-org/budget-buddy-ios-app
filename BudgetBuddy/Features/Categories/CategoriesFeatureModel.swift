@@ -80,23 +80,22 @@ final class CategoriesFeatureModel {
         editorDraft.name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// First schema-validation failure for the category draft (using the contracts'
-    /// generated `CategoryWrite` rules), or `nil` when it can be submitted.
-    var categoryValidationError: String? {
-        if let error = SchemaValidation.error(for: trimmedCategoryName, against: CategoryWrite.nameRule, label: "Name") {
-            return error
-        }
-        if let monthlyBudget = editorDraft.monthlyBudget,
-           let error = SchemaValidation.error(
-               for: monthlyBudget,
-               against: CategoryWrite.monthlyBudgetRule,
-               label: "Budget",
-               format: { TransactionAmountFormatter.decimalString(fromMinorUnits: $0) }
-           ) {
-            return error
-        }
-        return nil
+    var nameValidationError: String? {
+        SchemaValidation.error(for: trimmedCategoryName, against: CategoryWrite.nameRule, label: "Name")
     }
+
+    var budgetValidationError: String? {
+        guard let monthlyBudget = editorDraft.monthlyBudget else { return nil }
+        return SchemaValidation.error(
+            for: monthlyBudget,
+            against: CategoryWrite.monthlyBudgetRule,
+            label: "Budget",
+            format: { TransactionAmountFormatter.decimalString(fromMinorUnits: $0) }
+        )
+    }
+
+    /// First schema-validation failure for the category draft, or `nil` when it can be submitted.
+    var categoryValidationError: String? { nameValidationError ?? budgetValidationError }
 
     /// Whether the editor draft satisfies the schema rules and can be submitted.
     var canSaveCategory: Bool { categoryValidationError == nil }

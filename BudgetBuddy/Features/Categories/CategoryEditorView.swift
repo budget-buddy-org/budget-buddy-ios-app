@@ -88,22 +88,15 @@ struct CategoryEditorView: View {
     /// Inline name error, shown only once the user has typed (so it doesn't nag while empty).
     private var nameValidationMessage: String? {
         guard !model.trimmedCategoryName.isEmpty else { return nil }
-        return SchemaValidation.error(for: model.trimmedCategoryName, against: CategoryWrite.nameRule, label: "Name")
+        return model.nameValidationError
     }
 
     /// Inline budget error. A non-empty field that fails to parse means non-numeric or
     /// out-of-Int64-range input — surfaced so the entry isn't silently dropped.
     private var budgetValidationMessage: String? {
         guard !budgetText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        guard let budget = model.editorDraft.monthlyBudget else {
-            return "Enter a valid budget amount."
-        }
-        return SchemaValidation.error(
-            for: budget,
-            against: CategoryWrite.monthlyBudgetRule,
-            label: "Budget",
-            format: { TransactionAmountFormatter.decimalString(fromMinorUnits: $0) }
-        )
+        guard model.editorDraft.monthlyBudget != nil else { return "Enter a valid budget amount." }
+        return model.budgetValidationError
     }
 
     private var title: String {
