@@ -47,6 +47,56 @@ nonisolated struct TransactionDraft: Sendable, Equatable {
     }
 }
 
+extension TransactionDraft {
+    var trimmedCurrency: String {
+        currency.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+    }
+
+    var normalizedDescription: String? {
+        let trimmed = description.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// First schema-validation failure (using the contracts' generated `TransactionWrite`
+    /// rules), or `nil` when the draft is ready to submit. Single source of truth for both
+    /// the editor's Save state and the repository's pre-flight guard.
+    var validationError: String? {
+        guard categoryId != nil else { return "Select a category." }
+        guard let amountMinorUnits else { return "Enter a valid amount." }
+        if let error = SchemaValidation.error(
+            for: amountMinorUnits,
+            against: TransactionWrite.amountRule,
+            label: "Amount",
+            format: { TransactionAmountFormatter.decimalString(fromMinorUnits: $0) }
+        ) {
+            return error
+        }
+        if let error = SchemaValidation.error(for: trimmedCurrency, against: TransactionWrite.currencyRule, label: "Currency") {
+            return error
+        }
+        if let normalizedDescription,
+           let error = SchemaValidation.error(for: normalizedDescription, against: TransactionWrite.descriptionRule, label: "Note") {
+            return error
+        }
+        return nil
+    }
+
+    /// Builds a schema-validated `TransactionWrite`, throwing `AppError.configuration`
+    /// with a user-facing message when the draft is invalid.
+    func makeValidatedWrite() throws -> TransactionWrite {
+        if let validationError { throw AppError.configuration(validationError) }
+        // `validationError` guarantees the required fields are present and valid.
+        return TransactionWrite(
+            categoryId: categoryId!,
+            amount: amountMinorUnits!,
+            type: type,
+            currency: trimmedCurrency,
+            date: date,
+            description: normalizedDescription
+        )
+    }
+}
+
 nonisolated protocol TransactionsRepository: Sendable {
     func list(query: TransactionListQuery) async throws -> PaginatedTransactions
     func get(transactionID: UUID) async throws -> Transaction
@@ -226,31 +276,6 @@ nonisolated struct LiveTransactionsRepository: TransactionsRepository {
     }
 
     private func makeWrite(from draft: TransactionDraft) throws -> TransactionWrite {
-        guard let categoryId = draft.categoryId else {
-            throw AppError.configuration("Select a category.")
-        }
-        guard let amountMinorUnits = draft.amountMinorUnits, amountMinorUnits >= 1 else {
-            throw AppError.configuration("Enter a valid amount.")
-        }
-
-        let trimmedCurrency = draft.currency.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        guard trimmedCurrency.count == 3 else {
-            throw AppError.configuration("Currency must use a 3-letter code.")
-        }
-
-        let description = normalizedDescription(draft.description)
-        return TransactionWrite(
-            categoryId: categoryId,
-            amount: amountMinorUnits,
-            type: draft.type,
-            currency: trimmedCurrency,
-            date: draft.date,
-            description: description
-        )
-    }
-
-    private func normalizedDescription(_ description: String) -> String? {
-        let trimmed = description.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
+        try draft.makeValidatedWrite()
     }
 }

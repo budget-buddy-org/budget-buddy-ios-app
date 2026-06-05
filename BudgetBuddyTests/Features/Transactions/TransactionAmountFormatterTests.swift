@@ -47,6 +47,28 @@ struct TransactionAmountFormatterTests {
         #expect(TransactionAmountFormatter.parseMinorUnits(input, locale: Self.posix) == nil)
     }
 
+    // MARK: - parseMinorUnits: Int64 overflow
+
+    @Test(
+        "returns nil for values whose minor units exceed Int64 (no silent overflow)",
+        arguments: [
+            "100000000000000000",        // 1e17 major → 1e19 minor, > Int64.max
+            "92233720368547759",         // ×100 = 9223372036854775900, just over Int64.max
+            "999999999999999999999999",  // absurdly large
+        ]
+    )
+    func parseOverflowReturnsNil(input: String) {
+        #expect(TransactionAmountFormatter.parseMinorUnits(input, locale: Self.posix) == nil)
+    }
+
+    @Test("parses the largest value that still fits in Int64 minor units")
+    func parseInt64Boundary() {
+        // 92233720368547758 × 100 = 9223372036854775800 ≤ Int64.max (9223372036854775807)
+        #expect(
+            TransactionAmountFormatter.parseMinorUnits("92233720368547758", locale: Self.posix) == 9_223_372_036_854_775_800
+        )
+    }
+
     // MARK: - decimalString
 
     @Test(

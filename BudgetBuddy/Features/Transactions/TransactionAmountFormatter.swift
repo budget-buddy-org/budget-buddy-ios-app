@@ -45,6 +45,15 @@ enum TransactionAmountFormatter {
         }
 
         let scaled = number.multiplying(by: NSDecimalNumber(decimal: scale))
+        // Reject values that don't fit in Int64 (the backend's `int64` amount type).
+        // `NSDecimalNumber.int64Value` is undefined past the Int64 range — returning a
+        // garbage/clamped number here would silently corrupt the amount.
+        guard scaled != .notANumber,
+              scaled.compare(NSDecimalNumber(value: Int64.max)) != .orderedDescending,
+              scaled.compare(NSDecimalNumber(value: Int64.min)) != .orderedAscending
+        else {
+            return nil
+        }
         return scaled.int64Value
     }
 

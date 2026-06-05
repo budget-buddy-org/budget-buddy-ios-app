@@ -72,9 +72,10 @@ nonisolated struct LiveCategoriesRepository: CategoriesRepository {
 
     func create(name: String, monthlyBudget: Int64?) async throws -> BudgetBuddyContracts.Category {
         Logger.core.debug("categories.create: name=\(name)")
+        let categoryWrite = try Self.validatedWrite(name: name, monthlyBudget: monthlyBudget)
         do {
             return try await CategoriesAPI.createCategory(
-                categoryWrite: CategoryWrite(name: name, monthlyBudget: monthlyBudget),
+                categoryWrite: categoryWrite,
                 apiConfiguration: client.apiConfiguration()
             )
         } catch {
@@ -85,16 +86,36 @@ nonisolated struct LiveCategoriesRepository: CategoriesRepository {
 
     func update(categoryId: UUID, name: String, monthlyBudget: Int64?) async throws -> BudgetBuddyContracts.Category {
         Logger.core.debug("categories.update: id=\(categoryId)")
+        let categoryWrite = try Self.validatedWrite(name: name, monthlyBudget: monthlyBudget)
         do {
             return try await CategoriesAPI.updateCategory(
                 categoryId: categoryId,
-                categoryWrite: CategoryWrite(name: name, monthlyBudget: monthlyBudget),
+                categoryWrite: categoryWrite,
                 apiConfiguration: client.apiConfiguration()
             )
         } catch {
             Logger.core.error("categories.update: error — \(error)")
             throw errorMapper.map(error)
         }
+    }
+
+    /// Builds a schema-validated `CategoryWrite`, throwing `AppError.configuration` with a
+    /// user-facing message when the input violates the contracts' generated rules.
+    private static func validatedWrite(name: String, monthlyBudget: Int64?) throws -> CategoryWrite {
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let error = SchemaValidation.error(for: trimmedName, against: CategoryWrite.nameRule, label: "Name") {
+            throw AppError.configuration(error)
+        }
+        if let monthlyBudget,
+           let error = SchemaValidation.error(
+               for: monthlyBudget,
+               against: CategoryWrite.monthlyBudgetRule,
+               label: "Budget",
+               format: { TransactionAmountFormatter.decimalString(fromMinorUnits: $0) }
+           ) {
+            throw AppError.configuration(error)
+        }
+        return CategoryWrite(name: trimmedName, monthlyBudget: monthlyBudget)
     }
 
     func delete(categoryId: UUID) async throws {

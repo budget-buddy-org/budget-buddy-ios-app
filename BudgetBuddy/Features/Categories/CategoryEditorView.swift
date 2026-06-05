@@ -1,3 +1,4 @@
+import BudgetBuddyContracts
 import SwiftUI
 
 struct CategoryEditorView: View {
@@ -13,6 +14,11 @@ struct CategoryEditorView: View {
                 Section("Name") {
                     TextField("Category name", text: $model.editorDraft.name)
                         .accessibilityIdentifier(AID.CategoryEditor.nameField)
+                    if let nameValidationMessage {
+                        Label(nameValidationMessage, systemImage: "exclamationmark.triangle")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                    }
                 }
 
                 Section("Monthly Budget") {
@@ -24,6 +30,11 @@ struct CategoryEditorView: View {
 #if os(iOS)
                         .keyboardType(.decimalPad)
 #endif
+                    if let budgetValidationMessage {
+                        Label(budgetValidationMessage, systemImage: "exclamationmark.triangle")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                    }
                 }
 
                 if let editorErrorMessage = model.editorErrorMessage {
@@ -57,7 +68,7 @@ struct CategoryEditorView: View {
                         }
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(model.isSaving)
+                    .disabled(model.isSaving || !model.canSaveCategory || budgetValidationMessage != nil)
                     .accessibilityIdentifier(AID.CategoryEditor.saveButton)
                 }
             }
@@ -72,6 +83,20 @@ struct CategoryEditorView: View {
                 )
             }
         }
+    }
+
+    /// Inline name error, shown only once the user has typed (so it doesn't nag while empty).
+    private var nameValidationMessage: String? {
+        guard !model.trimmedCategoryName.isEmpty else { return nil }
+        return model.nameValidationError
+    }
+
+    /// Inline budget error. A non-empty field that fails to parse means non-numeric or
+    /// out-of-Int64-range input — surfaced so the entry isn't silently dropped.
+    private var budgetValidationMessage: String? {
+        guard !budgetText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        guard model.editorDraft.monthlyBudget != nil else { return "Enter a valid budget amount." }
+        return model.budgetValidationError
     }
 
     private var title: String {

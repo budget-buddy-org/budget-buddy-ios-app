@@ -19,6 +19,7 @@ enum AID {
     enum TransactionEditor {
         static let typePicker = "transactionEditor.typePicker"
         static let amountField = "transactionEditor.amountField"
+        static let categoryPicker = "transactionEditor.categoryPicker"
         static let saveButton = "transactionEditor.saveButton"
     }
 
