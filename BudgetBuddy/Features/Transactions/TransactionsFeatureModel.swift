@@ -136,6 +136,10 @@ final class TransactionsFeatureModel {
     private var startDate: Date? { activeFilters.start }
     private var endDate: Date? { activeFilters.end }
 
+    /// Whether the current editor draft satisfies the schema rules and can be submitted.
+    /// Drives the Save button's enabled state so invalid input never reaches the network.
+    var canSaveTransaction: Bool { editorDraft.validationError == nil }
+
     func loadIfNeeded() async {
         guard viewState == .idle else {
             Logger.ui.debug("transactions: loadIfNeeded skipped, state=\(String(describing: self.viewState))")
@@ -240,7 +244,10 @@ final class TransactionsFeatureModel {
 
     func createCategory() async {
         let name = newCategoryName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return }
+        if let error = SchemaValidation.error(for: name, against: CategoryWrite.nameRule, label: "Name") {
+            categoryCreationErrorMessage = error
+            return
+        }
         isSavingCategory = true
         categoryCreationErrorMessage = nil
         defer { isSavingCategory = false }

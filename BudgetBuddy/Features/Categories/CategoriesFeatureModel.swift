@@ -76,6 +76,31 @@ final class CategoriesFeatureModel {
         return Int64(categories.count) < pageMeta.total
     }
 
+    var trimmedCategoryName: String {
+        editorDraft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// First schema-validation failure for the category draft (using the contracts'
+    /// generated `CategoryWrite` rules), or `nil` when it can be submitted.
+    var categoryValidationError: String? {
+        if let error = SchemaValidation.error(for: trimmedCategoryName, against: CategoryWrite.nameRule, label: "Name") {
+            return error
+        }
+        if let monthlyBudget = editorDraft.monthlyBudget,
+           let error = SchemaValidation.error(
+               for: monthlyBudget,
+               against: CategoryWrite.monthlyBudgetRule,
+               label: "Budget",
+               format: { TransactionAmountFormatter.decimalString(fromMinorUnits: $0) }
+           ) {
+            return error
+        }
+        return nil
+    }
+
+    /// Whether the editor draft satisfies the schema rules and can be submitted.
+    var canSaveCategory: Bool { categoryValidationError == nil }
+
     func loadIfNeeded() async {
         guard viewState == .idle else {
             Logger.ui.debug("categories: loadIfNeeded skipped, state=\(String(describing: self.viewState))")
@@ -187,11 +212,11 @@ final class CategoriesFeatureModel {
     }
 
     func saveEditor() async {
-        let trimmedName = editorDraft.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedName.isEmpty else {
-            editorErrorMessage = "Name is required."
+        if let validationError = categoryValidationError {
+            editorErrorMessage = validationError
             return
         }
+        let trimmedName = trimmedCategoryName
 
         isSaving = true
         editorErrorMessage = nil

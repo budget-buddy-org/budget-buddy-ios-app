@@ -41,6 +41,12 @@ struct TransactionEditorView: View {
                         .listRowSeparator(.hidden)
                     currencyButton
                         .listRowSeparator(.hidden)
+                    if let amountValidationMessage {
+                        Label(amountValidationMessage, systemImage: "exclamationmark.triangle")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                            .listRowSeparator(.hidden)
+                    }
                 }
 
                 // 3. Details
@@ -52,6 +58,7 @@ struct TransactionEditorView: View {
                         }
                         Text("Create Category").tag(CategorySelection.createNew)
                     }
+                    .accessibilityIdentifier(AID.TransactionEditor.categoryPicker)
 
                     if isCreatingCategory {
                         Button("Add Category") {
@@ -103,7 +110,6 @@ struct TransactionEditorView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(saveButtonTitle) {
-                        model.editorDraft.amountMinorUnits = TransactionAmountFormatter.parseMinorUnits(amountText)
                         Task {
                             await model.saveEditor()
                             if model.presentedSheet == nil {
@@ -112,7 +118,7 @@ struct TransactionEditorView: View {
                         }
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(model.isSaving)
+                    .disabled(model.isSaving || !model.canSaveTransaction)
                     .accessibilityIdentifier(AID.TransactionEditor.saveButton)
                 }
             }
@@ -159,6 +165,24 @@ struct TransactionEditorView: View {
             .frame(maxWidth: .infinity, minHeight: 80)
             .accessibilityLabel("Amount")
             .accessibilityIdentifier(AID.TransactionEditor.amountField)
+            .onChange(of: amountText) { _, newValue in
+                model.editorDraft.amountMinorUnits = TransactionAmountFormatter.parseMinorUnits(newValue)
+            }
+    }
+
+    /// Inline amount error, surfaced only once the user has typed something so the
+    /// field doesn't nag while empty. `nil` parse means non-numeric or out-of-Int64-range.
+    private var amountValidationMessage: String? {
+        guard !amountText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        guard let amount = model.editorDraft.amountMinorUnits else {
+            return "Enter a valid amount."
+        }
+        return SchemaValidation.error(
+            for: amount,
+            against: TransactionWrite.amountRule,
+            label: "Amount",
+            format: { TransactionAmountFormatter.decimalString(fromMinorUnits: $0) }
+        )
     }
 
     // MARK: - Currency Button

@@ -14,6 +14,17 @@ final class TransactionEditorUITests: UITestCase {
         XCTAssertTrue(waitFor(app.navigationBars["Add Transaction"]))
     }
 
+    /// A category is required by the schema, so Save stays disabled until one is picked.
+    private func selectCategory(_ name: String) {
+        let picker = app.descendants(matching: .any)
+            .matching(identifier: "transactionEditor.categoryPicker").firstMatch
+        XCTAssertTrue(waitFor(picker))
+        picker.tap()
+        let option = app.buttons[name].firstMatch
+        XCTAssertTrue(waitFor(option), "Category option \"\(name)\" should be selectable")
+        option.tap()
+    }
+
     func test_addTransaction_expense() {
         navigateToTransactions()
         openEditor()
@@ -25,6 +36,8 @@ final class TransactionEditorUITests: UITestCase {
         let amountField = app.textFields.matching(identifier: "transactionEditor.amountField").firstMatch
         amountField.tap()
         amountField.typeText("42")
+
+        selectCategory("Groceries")
 
         let saveButton = app.buttons.matching(identifier: "transactionEditor.saveButton").firstMatch
         XCTAssertTrue(waitFor(saveButton))
@@ -44,6 +57,8 @@ final class TransactionEditorUITests: UITestCase {
         let amountField = app.textFields.matching(identifier: "transactionEditor.amountField").firstMatch
         amountField.tap()
         amountField.typeText("100")
+
+        selectCategory("Groceries")
 
         let saveButton = app.buttons.matching(identifier: "transactionEditor.saveButton").firstMatch
         saveButton.tap()
