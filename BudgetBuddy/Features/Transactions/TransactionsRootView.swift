@@ -25,12 +25,11 @@ struct TransactionsRootView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
-                        Task {
-                            await model.presentCreate()
-                        }
+                        Task { await model.presentCreate() }
                     } label: {
                         Label("Add Transaction", systemImage: "plus")
                     }
+                    .buttonStyle(.glassProminent)
                     .accessibilityIdentifier(AID.Transactions.addButton)
                 }
             }
@@ -180,22 +179,40 @@ struct TransactionsRootView: View {
 
     private func dayHeader(_ day: TransactionsFeatureModel.TransactionDay) -> some View {
         HStack {
-            Text(dayLabel(day.id))
+            dayLabel(day.id)
             Spacer()
             if let currency = day.currency {
-                Text(TransactionAmountFormatter.string(fromMinorUnits: day.net, currencyCode: currency))
+                Text(dayNetLabel(net: day.net, currencyCode: currency))
+                    .fontWeight(.regular)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
         }
         .textCase(nil)
+        .accessibilityElement(children: .combine)
     }
 
-    private func dayLabel(_ date: Date) -> String {
+    /// Day net total. Positive nets get an explicit `+`; the currency formatter already
+    /// renders `-` for negatives and no sign for zero.
+    private func dayNetLabel(net: Int64, currencyCode: String) -> String {
+        let formatted = TransactionAmountFormatter.string(fromMinorUnits: net, currencyCode: currencyCode)
+        return net > 0 ? "+" + formatted : formatted
+    }
+
+    /// Returns a localizable `Text` so the relative-day labels participate in
+    /// `Localizable.strings` lookup; the formatted absolute date is a `String`
+    /// value and bypasses localization automatically.
+    private func dayLabel(_ date: Date) -> Text {
         let calendar = Calendar.current
-        if calendar.isDateInToday(date) { return "Today" }
-        if calendar.isDateInYesterday(date) { return "Yesterday" }
-        return date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year())
+        if calendar.isDateInToday(date) { return Text("Today") }
+        if calendar.isDateInYesterday(date) { return Text("Yesterday") }
+        if calendar.isDateInTomorrow(date) { return Text("Tomorrow") }
+        // Omit the year for dates in the current year; show it otherwise.
+        let isCurrentYear = calendar.isDate(date, equalTo: .now, toGranularity: .year)
+        let format = isCurrentYear
+            ? Date.FormatStyle.dateTime.day().month(.abbreviated)
+            : Date.FormatStyle.dateTime.day().month(.abbreviated).year()
+        return Text(date.formatted(format))
     }
 
     private var deleteDialogBinding: Binding<Bool> {
@@ -242,6 +259,7 @@ private struct TransactionRow: View {
 
             Text(signedAmount)
                 .font(.headline)
+                .fontWeight(.regular)
                 .monospacedDigit()
                 .foregroundStyle(AmountStyle.color(for: transaction.type))
                 .accessibilityLabel("\(transaction.type.rawValue.capitalized), \(amountText)")

@@ -3,7 +3,11 @@ import XCTest
 final class SettingsUITests: UITestCase {
 
     private func navigateToSettings() {
-        tapTab("Settings")
+        // Settings is reached from the profile button in the nav bar, available on
+        // every primary page (the app launches on Dashboard).
+        let profile = app.buttons["settings.profileButton"].firstMatch
+        XCTAssertTrue(waitFor(profile), "Profile button should be available in the nav bar")
+        profile.tap()
         XCTAssertTrue(waitFor(app.navigationBars["Settings"]))
     }
 

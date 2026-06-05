@@ -22,6 +22,7 @@ struct AppShellView: View {
                 offlineBanner
             }
         }
+        .settingsSheet()
     }
 
     private var offlineBanner: some View {
@@ -74,10 +75,15 @@ struct AppShellView: View {
         // `selectedSection` is non-optional, so bridge it to the optional binding
         // List expects on iOS, ignoring deselection to keep a section always active.
         List(selection: selectedSectionBinding) {
-            ForEach(RootCoordinator.AppSection.allCases) { section in
+            ForEach(RootCoordinator.AppSection.sidebar) { section in
                 Label(section.title, systemImage: section.systemImage)
                     .tag(section)
             }
+        }
+        // Settings isn't a sidebar row; the profile button keeps it reachable from
+        // the split-view layout regardless of which detail section is selected.
+        .toolbar {
+            profileToolbarItems { coordinator.isPresentingSettings = true }
         }
     }
 

@@ -38,6 +38,7 @@ enum AID {
     }
 
     enum Settings {
+        static let profileButton = "settings.profileButton"
         static let themePicker = "settings.themePicker"
         static let signOutButton = "settings.signOutButton"
         static let exitDemoButton = "settings.exitDemoButton"

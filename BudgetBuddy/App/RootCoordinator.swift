@@ -60,9 +60,14 @@ final class RootCoordinator {
             }
         }
 
-        /// Primary destinations shown in the iPhone tab bar. Charts is reached
-        /// from a button on the Dashboard instead (it stays in the iPad/macOS sidebar).
-        static var primary: [AppSection] { allCases.filter { $0 != .charts } }
+        /// Primary destinations shown in the iPhone tab bar. Charts is reached from a
+        /// button on the Dashboard, and Settings from the profile button in the nav bar,
+        /// so neither appears as a tab.
+        static var primary: [AppSection] { allCases.filter { $0 != .charts && $0 != .settings } }
+
+        /// Sections listed in the iPad/macOS sidebar. Settings is reached from the
+        /// nav-bar profile button instead of a sidebar row.
+        static var sidebar: [AppSection] { allCases.filter { $0 != .settings } }
     }
 
     private let bootstrapper: any AppBootstrapping
@@ -76,6 +81,7 @@ final class RootCoordinator {
     private(set) var sessionState: SessionState = .signedOut
     private(set) var dependencies: AppDependencies?
     var selectedSection: AppSection = .dashboard
+    var isPresentingSettings = false
     private(set) var categoriesDiagnostics: DiagnosticsState = .idle
     private(set) var transactionsDiagnostics: DiagnosticsState = .idle
     private(set) var pendingTransactionsFilters: TransactionsFeatureModel.Filters?

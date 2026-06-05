@@ -15,6 +15,7 @@ struct CategoriesRootView: View {
                     } label: {
                         Label("Add Category", systemImage: "plus")
                     }
+                    .buttonStyle(.glassProminent)
                     .accessibilityIdentifier(AID.Categories.addButton)
                 }
             }

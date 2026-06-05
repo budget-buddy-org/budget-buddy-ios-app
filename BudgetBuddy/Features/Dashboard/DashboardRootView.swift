@@ -30,6 +30,13 @@ struct DashboardRootView: View {
                     TimeRangeMenu(selection: $model.selectedRange)
                         .accessibilityIdentifier(AID.Dashboard.monthPickerButton)
                 }
+#if os(iOS)
+                // Compact only: the split-view layout hosts the profile button in
+                // the sidebar instead, so it isn't duplicated on the Dashboard.
+                if horizontalSizeClass == .compact {
+                    profileToolbarItems { coordinator.isPresentingSettings = true }
+                }
+#endif
             }
             .sheet(isPresented: $showCharts) {
                 NavigationStack {
