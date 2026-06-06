@@ -245,7 +245,9 @@ struct PINHasherTests {
     @Test("derive is deterministic for the same PIN and salt")
     func deriveDeterministic() {
         let salt = PINHasher.makeSalt()
-        #expect(PINHasher.derive(pin: "1234", salt: salt) == PINHasher.derive(pin: "1234", salt: salt))
+        let first = PINHasher.derive(pin: "1234", salt: salt)
+        let second = PINHasher.derive(pin: "1234", salt: salt)
+        #expect(first == second)
     }
 }
 
