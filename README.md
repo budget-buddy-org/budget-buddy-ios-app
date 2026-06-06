@@ -14,6 +14,7 @@ BudgetBuddy/
 │   │   ├── Dashboard/        # Monthly summary, category breakdown, recent transactions
 │   │   ├── Transactions/     # Paginated list, add/edit/delete, filters
 │   │   ├── Categories/       # Paginated list, add/edit/delete
+│   │   ├── Charts/           # Category breakdown, income vs expense, net balance trend, daily spending
 │   │   └── Settings/         # Theme, connectivity status, version, sign-out
 │   ├── Infrastructure/       # Cross-cutting services and repositories
 │   │   ├── API/              # Authenticated client, AppError, ErrorMapper
@@ -22,10 +23,14 @@ BudgetBuddy/
 │   │   ├── Connectivity/     # NWPathMonitor-based offline detection
 │   │   ├── Preferences/      # UserDefaults-backed user preferences
 │   │   └── Repositories/     # Data access layer over generated contracts
-│   └── SharedUI/             # Reusable view components
+│   ├── SharedUI/             # Reusable view components
+│   └── Mocks/                # MockData and MockRepositories for previews and tests
 ├── BudgetBuddyTests/         # Unit tests
 ├── BudgetBuddyUITests/       # UI tests
-└── Docs/                     # Planning and architecture documents
+├── Config/                   # Build configuration (xcconfig files)
+├── Docs/                     # Architecture and reference documents
+├── AGENTS.md                 # Agent and AI assistant guide
+└── README.md                 # This file
 ```
 
 ---
@@ -33,6 +38,10 @@ BudgetBuddy/
 ## Architecture
 
 **Navigation model:** `RootCoordinator` (a `@MainActor @Observable` class) owns session state, bootstrap phase, tab selection, and cross-feature navigation (e.g. dashboard drill-down into transactions). It is injected into the view hierarchy via `@Environment`.
+
+**iPhone navigation:** `TabView` with three primary tabs (Dashboard / Transactions / Categories). Charts opens from a button on the Dashboard screen. Settings is a modal sheet triggered from a profile toolbar button (`person.crop.circle`). Search appears as a contextual `Tab(role: .search)` pill when on the Transactions or Search section.
+
+**iPad/macOS navigation:** `NavigationSplitView` with a sidebar containing Dashboard / Transactions / Categories / Charts. Settings is a modal sheet triggered from the profile toolbar button, available from any screen.
 
 **Dependency injection:** [FactoryKit](https://github.com/hmlongco/Factory) — all shared services and repositories are registered as singletons in `AppContainer.swift` (`Container` extension). Feature models resolve dependencies from `Container.shared` by default and accept injected overrides for testing.
 
@@ -43,6 +52,8 @@ BudgetBuddy/
 **Concurrency:** `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`. Feature models run on the main actor. Computation-heavy aggregation (e.g. dashboard `buildSummary`) uses `nonisolated` free functions. Connectivity callbacks hop back to `@MainActor` via `Task { @MainActor in ... }`.
 
 **Theme:** `ColorSchemePreference` is persisted to UserDefaults via `PreferencesStore`. `RootView` observes it through `@AppStorage` and applies `.preferredColorScheme(_:)` so changes propagate app-wide without requiring a restart.
+
+**Schema-driven validation:** User input is validated against contract-generated rules through `SchemaValidation`. Amount bounds come from `TransactionWrite.amountRule`, category names from `CategoryWrite.nameRule`, etc. — never hardcoded limits.
 
 ---
 
@@ -75,12 +86,20 @@ Runtime config is read from bundle values populated by the app target xcconfig c
 
 ## Docs
 
-Planning and specification documents live in [`Docs/`](Docs/):
+Architecture and reference documents live in [`Docs/`](Docs/):
 
 | File | Contents |
 |------|----------|
-| `01-overview.md` | Product behavior, API constraints, parity candidates |
-| `02-swiftui-architecture.md` | Target SwiftUI architecture |
-| `03-migration-plan.md` | Phased implementation plan |
-| `04-screen-mapping.md` | Web-to-native screen mapping |
-| `05-tasks-backlog.md` | Execution checklist (current completion status) |
+| `01-overview.md` | Product behavior reference, API constraints, native parity guidance |
+| `02-swiftui-architecture.md` | Implemented SwiftUI architecture and layer responsibilities |
+| `03-migration-plan.md` | Phased build plan (phases 0–4 complete, phase 5 in progress) |
+| `04-screen-mapping.md` | Web-to-native screen and flow mapping |
+| `05-tasks-backlog.md` | Execution checklist with current completion status |
+
+---
+
+## Xcode target membership
+
+`README.md`, `AGENTS.md`, the `Docs/` folder, and the `.claude/` folder are developer documentation — they must not be added to the Xcode app target. Including them would embed the files in the app bundle and cause them to appear in archive builds.
+
+The project uses Xcode 16's filesystem-synchronized groups. Any `*.md` file that ends up inside a synced group folder (e.g. within `BudgetBuddy/BudgetBuddy/`) is automatically excluded from the build target via `membershipExceptions` in the project file. Top-level files and folders outside the synced group boundary (`README.md`, `AGENTS.md`, `Docs/`, `.claude/`) are not added to the project at all and should stay that way.

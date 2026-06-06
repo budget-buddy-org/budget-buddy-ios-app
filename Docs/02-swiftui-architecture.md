@@ -2,9 +2,7 @@
 
 ## Goal
 
-Build a SwiftUI native client for iPhone, iPad, and macOS that matches the current Budget Buddy product behavior while using native patterns for authentication, navigation, state ownership, and persistence.
-
-This document describes the target architecture. It does not describe the current implementation in `BudgetBuddy`, which is still only an early native foundation.
+Build a SwiftUI native client for iPhone, iPad, and macOS that matches the current Budget Buddy product behavior while using native patterns for authentication, navigation, state ownership, and persistence. This architecture is implemented in the current `BudgetBuddy` app.
 
 ## Architectural Principles
 
@@ -15,7 +13,7 @@ This document describes the target architecture. It does not describe the curren
 - prefer generated Swift contract models and client surfaces over hand-maintained transport types
 - use `FactoryKit` as the primary dependency registration and resolution mechanism
 
-## Proposed Layers
+## Implemented Layers
 
 ### 1. App Bootstrap Layer
 
@@ -28,7 +26,7 @@ Responsibilities:
 - trigger Factory-backed service and repository composition
 - select the correct root scene based on bootstrap and auth state
 
-Suggested responsibilities and types:
+Key types and responsibilities:
 
 - `BudgetBuddyApp`
 - `AppBootstrapper`
@@ -41,7 +39,7 @@ Dependency composition direction:
 - treat `AppDependencies` as optional bootstrap or runtime metadata only if it remains useful; it should not become the central service graph
 - resolve dependencies at the app, coordinator, or feature boundary rather than constructing infrastructure services directly inside views
 
-Recommended bootstrap order:
+Bootstrap order:
 
 1. load config
 2. initialize auth coordinator
@@ -62,7 +60,7 @@ Responsibilities:
 - error logging
 - preferences persistence
 
-Suggested services:
+Implemented services:
 
 - `ConfigService`
 - `AuthCoordinator`
@@ -71,16 +69,16 @@ Suggested services:
 - `ErrorLogger`
 - `PreferencesStore`
 
-Architecture notes:
+Architecture implementation:
 
-- translate the web OIDC flow into native auth APIs instead of copying redirect-route mechanics
-- store tokens in Keychain rather than user defaults
-- centralize bearer-token attachment in one network path
-- centralize 401 handling and re-authentication decisions
-- decode RFC 9457 problem details into shared error types
-- register infrastructure services in Factory so app and feature entry points resolve the same shared instances consistently
+- native OIDC flows instead of redirect-route mechanics
+- tokens stored in Keychain rather than user defaults
+- centralized bearer-token attachment in network path
+- centralized 401 handling and re-authentication decisions
+- RFC 9457 problem details decoded into shared error types
+- infrastructure services registered in Factory so app and feature entry points resolve the same shared instances consistently
 
-Planned Factory registration areas for Phase 1:
+Factory registration areas:
 
 - runtime configuration
 - auth coordinator
@@ -97,23 +95,23 @@ Responsibilities:
 - own pagination, caching, invalidation, and optimistic updates
 - shield views from transport-level concerns
 
-Preferred direction:
+Current direction:
 
 - use the committed Swift package in `budget-buddy-contracts/Sources/BudgetBuddyContracts/`
 - avoid duplicating request and response models unless native-only mapping becomes necessary
 
-Suggested repositories:
+Implemented repositories:
 
 - `TransactionsRepository`
 - `CategoriesRepository`
 - `DashboardRepository`
 
-Repository notes:
+Repository implementation:
 
-- `TransactionsRepository` should own paginated fetches, filtered queries, detail fetches for edit flows, create/update/delete, and list invalidation rules
-- `CategoriesRepository` should own paginated fetches, create/update/delete, and optimistic delete or undo support if kept
-- `DashboardRepository` should either call a future summary endpoint or temporarily coordinate bounded client-side aggregation over paginated transactions
-- repositories should be registered and resolved through Factory rather than wired through a custom global dependency container
+- `TransactionsRepository` owns paginated fetches, filtered queries, detail fetches for edit flows, create/update/delete, and list invalidation rules
+- `CategoriesRepository` owns paginated fetches, create/update/delete, and optimistic delete or undo support
+- `DashboardRepository` coordinates client-side aggregation over paginated transactions or calls a future summary endpoint
+- repositories are registered and resolved through Factory rather than wired through a custom global dependency container
 
 ### 4. Presentation Layer
 
@@ -124,16 +122,19 @@ Responsibilities:
 - view-specific actions and navigation triggers
 - mutation feedback and retry behavior
 
-Suggested screen owners:
+Screen state owners:
 
 - dashboard screen state owner
 - transactions list state owner
 - transaction editor state owner
 - categories screen state owner
+- charts screen state owner
 - settings screen state owner
 
-The exact type names do not need to mirror the web app. The important constraint is that views should not call the raw API client directly.
-Views should also avoid manual construction of shared infrastructure services; resolve only the minimal feature dependencies at the appropriate boundary.
+Implementation notes:
+
+- views do not call the raw API client directly
+- views resolve only minimal feature dependencies at the appropriate boundary
 
 ## Navigation Model
 
@@ -144,20 +145,19 @@ Use `TabView` for the primary sections:
 - Dashboard
 - Transactions
 - Categories
-- Settings
 
-Use sheets or full-screen covers for:
-
-- add/edit transaction
-- filters
-- add/edit category where appropriate
+Charts opens from a button on the Dashboard screen and is not a tab. Settings is a modal sheet triggered from a profile toolbar button (`person.crop.circle`), not a tab. A contextual `Tab(role: .search)` pill appears when on the Transactions or Search section, opening a dedicated transaction search surface (`TransactionSearchView`) with its own fresh `TransactionsFeatureModel` instance.
 
 ### iPad And macOS
 
-Use `NavigationSplitView` or a comparable native split layout:
+Use `NavigationSplitView` with sidebar sections:
 
-- sidebar for top-level sections
-- detail area for active content
+- Dashboard
+- Transactions
+- Categories
+- Charts
+
+Settings is a modal sheet triggered from a profile toolbar button (`person.crop.circle`), available from any screen.
 
 Use platform-appropriate presentation for editing and filtering:
 
@@ -187,7 +187,7 @@ Examples:
 - transaction detail for edit
 - dashboard aggregation inputs or summary response
 
-This state should live in repositories and screen-level state owners, not in a single global mutable store.
+This state lives in repositories and screen-level state owners, not in a single global mutable store.
 
 ### Preferences State
 
@@ -197,23 +197,33 @@ Examples:
 - native-only appearance options that survive design review
 - onboarding or local presentation preferences
 
-This should live in a dedicated preferences store rather than being mixed into networked data flows.
+This lives in a dedicated preferences store rather than being mixed into networked data flows.
+
+## Input Validation
+
+User input is validated against contract-generated rules through `SchemaValidation`. This ensures that validation logic is derived from the API contract and never hardcoded:
+
+- Transaction amounts are bounded by `TransactionWrite.amountRule`
+- Category names are validated by `CategoryWrite.nameRule`
+- Other inputs follow the same contract-driven pattern
+
+This approach eliminates duplication between client and server validation rules.
 
 ## Dashboard Strategy
 
 The current contracts do not define a dashboard summary endpoint.
 
-Preferred order:
+Current implementation approach:
 
-1. add a compact summary endpoint to the backend and contracts
-2. use `DashboardRepository` to fetch aggregated data directly
-3. if unavailable, implement a temporary fallback that aggregates paginated transactions client-side with explicit fetch caps and careful performance monitoring
+1. client-side aggregation of paginated transactions with explicit fetch caps
+2. careful performance monitoring
+3. readiness for future dashboard summary endpoint when available
 
-The native architecture should not assume an unlimited client-side scan of all transactions.
+The native architecture does not assume an unlimited client-side scan of all transactions.
 
 ## Error Handling
 
-The architecture should preserve the web app's discipline around visible state:
+The architecture preserves the web app's discipline around visible state:
 
 - skeletons during loading
 - explicit empty states
@@ -221,13 +231,4 @@ The architecture should preserve the web app's discipline around visible state:
 - offline and API-unavailable messaging
 - non-blocking success and failure feedback
 
-Not every web UI mechanism needs a native equivalent, but the underlying product behavior should remain.
-
-## Current-State Reminder
-
-At the time of writing:
-
-- `BudgetBuddy` has an early root flow and multiplatform shell, but no real product services yet
-- no repositories, auth coordinator, or API integration exist yet
-- `FactoryKit` is linked in the project and is the intended DI mechanism for the next implementation stages
-- these layers are implementation targets, not a description of code already present in the app
+Not every web UI mechanism needs a native equivalent, but the underlying product behavior remains.

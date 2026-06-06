@@ -15,7 +15,11 @@ BudgetBuddy/
 │   ├── Features/           # One folder per product area
 │   │   ├── Dashboard/
 │   │   ├── Transactions/
+│   │   │   ├── TransactionDayList.swift
+│   │   │   ├── TransactionSearchView.swift
+│   │   │   └── View+TransactionActions.swift
 │   │   ├── Categories/
+│   │   ├── Charts/
 │   │   └── Settings/
 │   ├── Infrastructure/     # All network, auth, config, persistence concerns
 │   │   ├── API/            # AuthenticatedContractsClient, AppError
@@ -25,7 +29,16 @@ BudgetBuddy/
 │   │   ├── Preferences/    # PreferencesStore (UserDefaults-backed)
 │   │   ├── Repositories/   # TransactionsRepository, CategoriesRepository, DashboardRepository
 │   │   └── Logging/        # OSLog category extensions
-│   ├── SharedUI/           # Reusable views (AppSectionView, FeaturePlaceholderView, …)
+│   ├── SharedUI/           # Reusable views and components
+│   │   ├── TimeRange.swift
+│   │   ├── TimeRangeMenu.swift
+│   │   ├── CurrencyResolver.swift
+│   │   ├── SchemaValidation.swift
+│   │   ├── SettingsProfileToolbar.swift
+│   │   ├── ScheduledBadge.swift
+│   │   ├── Font+Rows.swift
+│   │   ├── TransactionDayList.swift
+│   │   └── View+TransactionActions.swift
 │   └── Mocks/              # MockData + MockRepositories for previews/tests
 ├── BudgetBuddyTests/
 ├── BudgetBuddyUITests/
@@ -101,28 +114,54 @@ Repositories are the only entry point into the API from feature code. They own:
 | Dashboard | `DashboardFeatureModel` | `DashboardRootView` |
 | Transactions | `TransactionsFeatureModel` | `TransactionsRootView` |
 | Categories | `CategoriesFeatureModel` | `CategoriesRootView` |
+| Charts | `ChartsFeatureModel` | `ChartsRootView` |
 | Settings | — | `SettingsRootView` |
 
-Navigation model:
-- **iPhone**: `TabView` (Dashboard / Transactions / Categories / Settings)
-- **iPad / macOS**: `NavigationSplitView`
-- Sheets / full-screen covers for add/edit flows and transaction filters
+### Navigation Model
+
+**iPhone**: `TabView` with primary tabs: Dashboard / Transactions / Categories. Charts opens from a button on the Dashboard screen (not a tab). Settings is a modal sheet triggered from a profile toolbar button (`person.crop.circle`), accessible from any screen. A contextual `Tab(role: .search)` pill appears when on the Transactions or Search section, opening a dedicated `TransactionSearchView` with its own `TransactionsFeatureModel` instance.
+
+**iPad / macOS**: `NavigationSplitView` with sidebar containing Dashboard / Transactions / Categories / Charts. Settings is a modal sheet triggered from the profile toolbar button, available from any screen.
 
 ---
 
-## Current Implementation Status (as of 2026-05-31)
+## SharedUI Components
 
-Phases 0–3 are largely complete. Phase 4 (Dashboard) is mostly done with a few verification tasks open. Phase 5 has several items still open.
+The following reusable components live in `SharedUI/`:
+
+- **`TimeRange`** — enum (thisMonth, lastMonth, threeMonths, sixMonths, year, all) with `interval(now:calendar:)`. Shared by Dashboard and Charts for date filtering.
+- **`TimeRangeMenu`** — picker UI component for selecting a TimeRange.
+- **`CurrencyResolver`** — determines the dominant/primary currency from transactions; used by Charts and category budget display.
+- **`SchemaValidation`** — validates user input against OpenAPI contract rules (`StringRule`, `NumericRule`). Never duplicates limits — rules come from `TransactionWrite.amountRule`, `CategoryWrite.nameRule`, etc. from the contracts package.
+- **`SettingsProfileToolbar`** — `profileToolbarItems(action:)` free function + `settingsSheet()` View modifier for consistent settings access.
+- **`ScheduledBadge`** — component badge for marking scheduled items.
+- **`Font+Rows`** — row typography helpers.
+- **`TransactionDayList`** — groups transactions by day; used by Transactions list and search. Handles the case where deleting the last transaction in a day removes the day header.
+- **`View+TransactionActions`** — shared modifier for tap-to-edit and delete on transaction rows.
+
+---
+
+## Xcode Target Membership
+
+`AGENTS.md`, `README.md`, the `Docs/` folder, and the `.claude/` folder are developer documentation. They must not be added to the Xcode app target — doing so would embed them in the app bundle and archive builds.
+
+The project uses Xcode 16 filesystem-synchronized groups. Any `*.md` file inside a synced group folder (e.g. `BudgetBuddy/BudgetBuddy/`) is already excluded via `membershipExceptions` in the project file. Top-level files and folders outside the synced boundary (`AGENTS.md`, `README.md`, `Docs/`, `.claude/`) are intentionally not referenced in the project at all and should remain so.
+
+---
+
+## Current Implementation Status (as of 2026-06-06)
+
+Phases 0–4 are complete. Phase 5 (Settings, Resilience, and Polish) is in progress.
 
 Open tasks (from `Docs/05-tasks-backlog.md`):
 - [ ] Verify authenticated calls to categories/transactions succeed end-to-end
-- [ ] Verify transaction amounts use minor units consistently
 - [ ] Dashboard summary endpoint integration (blocked on backend)
 - [ ] Dashboard accuracy verification and performance review
-- [ ] Profile-link behavior from Settings
+- [ ] Profile-link behavior from Settings (blocked on identity provider support)
 - [ ] Standardize success/error feedback patterns across features
 - [ ] Accessibility review of primary flows
-- [ ] Keep contracts alignment as the backend evolves
+- [ ] Keep native implementation aligned with contracts as the backend evolves
+- [ ] Keep SharedUI component documentation in AGENTS.md synchronized as new components are added
 
 ---
 
@@ -134,6 +173,7 @@ Open tasks (from `Docs/05-tasks-backlog.md`):
 4. **Dashboard aggregation cap** — `DashboardRepository` fetches at most 10 pages × 200 transactions. This is an intentional safety limit.
 5. **Token refresh deduplication** — `OIDCAuthCoordinator` coalesces concurrent refresh calls into one `Task`. Do not bypass this with a second refresh path.
 6. **Auth actor isolation** — `OIDCAuthCoordinator` is an `actor`; never store a mutable copy of its internal state outside the actor.
+7. **Schema-driven validation** — User input must be validated against contract-generated rules via `SchemaValidation`. Never hardcode limits; they come from the contracts package.
 
 ---
 
@@ -155,6 +195,7 @@ Prefix every commit with one or more brackets indicating the component (and opti
 | `[Dashboard]` | `Features/Dashboard/` |
 | `[Transactions]` | `Features/Transactions/` |
 | `[Categories]` | `Features/Categories/` |
+| `[Charts]` | `Features/Charts/` |
 | `[Settings]` | `Features/Settings/` |
 | `[Auth]` | `Infrastructure/Auth/` |
 | `[API]` | `Infrastructure/API/` |

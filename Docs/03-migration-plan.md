@@ -1,5 +1,9 @@
 # Native App Migration Plan
 
+## Status
+
+As of June 2026: Phases 0–4 are complete. Phase 5 is in progress.
+
 ## Objective
 
 Turn the current `BudgetBuddy` starter SwiftUI app into a real native client that reaches practical feature parity with the existing web app while staying aligned with the OpenAPI contracts.
@@ -8,15 +12,13 @@ Turn the current `BudgetBuddy` starter SwiftUI app into a real native client tha
 
 Current reality:
 
-- `BudgetBuddy` is still the default Xcode SwiftUI/SwiftData template
-- product behavior currently lives in `budget-buddy-web-app`
-- API behavior currently lives in `budget-buddy-contracts`
-
-The migration plan therefore starts from a scaffold, not from an existing native foundation.
+- `BudgetBuddy` is implemented as a native iOS and macOS app
+- product behavior is referenced from `budget-buddy-web-app`
+- API behavior is defined in `budget-buddy-contracts`
 
 ## Contract-Driven Constraints
 
-The current native implementation should plan around these existing API constraints:
+The current native implementation operates within these API constraints:
 
 - only categories and transactions endpoints exist
 - collections are paginated with zero-based `page`
@@ -36,6 +38,8 @@ The current native implementation should plan around these existing API constrai
 - use `FactoryKit` as the primary dependency-injection mechanism rather than inventing a custom long-lived container
 
 ## Phase 0: Replace The Starter Shape With Native App Foundations
+
+**Status: Complete**
 
 Goals:
 
@@ -61,6 +65,8 @@ Dependency note:
 
 ## Phase 1: Bootstrap, Auth, And Contracts Integration
 
+**Status: Complete**
+
 Goals:
 
 - make the app capable of authenticating and calling the existing API
@@ -83,6 +89,8 @@ Exit criteria:
 - Factory registrations provide the real auth, API, and repository dependencies used by the app
 
 ## Phase 2: Transactions
+
+**Status: Complete**
 
 Transactions should be implemented first because they exercise most of the backend and UI patterns.
 
@@ -108,6 +116,8 @@ Exit criteria:
 
 ## Phase 3: Categories
 
+**Status: Complete**
+
 Deliverables:
 
 - paginated categories list
@@ -128,6 +138,8 @@ Exit criteria:
 
 ## Phase 4: Dashboard
 
+**Status: Complete**
+
 Deliverables:
 
 - month-based balance summary
@@ -141,7 +153,7 @@ Decision point:
 - preferred: add a dashboard summary endpoint to the contracts and backend
 - fallback: compute dashboard aggregates client-side from paginated transactions with explicit fetch caps and performance monitoring
 
-The current web app uses bounded client-side aggregation. Native can use that temporarily, but it should be treated as a parity bridge rather than the long-term architecture.
+The current web app uses bounded client-side aggregation. Native uses that temporarily, but it is treated as a parity bridge rather than the long-term architecture.
 
 Exit criteria:
 
@@ -150,6 +162,8 @@ Exit criteria:
 - performance is acceptable on iPhone, iPad, and macOS
 
 ## Phase 5: Settings, Resilience, And Polish
+
+**Status: In progress**
 
 Deliverables:
 
@@ -187,7 +201,7 @@ Other useful contract or backend clarifications:
 
 ### Auth Complexity
 
-The web app's redirect and silent-renew flow is browser-oriented. Native implementation will need different mechanics while preserving session continuity and predictable logout behavior.
+The web app's redirect and silent-renew flow is browser-oriented. Native implementation uses different mechanics while preserving session continuity and predictable logout behavior.
 
 ### Dashboard Efficiency
 

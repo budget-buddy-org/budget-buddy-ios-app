@@ -4,13 +4,13 @@
 
 The current Budget Buddy product is implemented as a React single-page app backed by the OpenAPI contract in `budget-buddy-contracts`.
 
-The native `BudgetBuddy` app does not exist yet beyond the default Xcode SwiftUI/SwiftData template. These notes document the behavior the native app should preserve, the backend constraints it must respect, and the places where the web app should be translated rather than copied literally.
+The native `BudgetBuddy` iOS and macOS app is now implemented, providing feature parity with the web app while using native patterns for authentication, navigation, state ownership, and persistence. These notes document the behavior the native app preserves, the backend constraints it respects, and how web-specific mechanics are translated to native patterns.
 
 ## Sources Of Truth
 
-- `budget-buddy-web-app` defines the current user-facing product behavior
-- `budget-buddy-contracts/specs/openapi.yaml` defines the current API surface
-- `BudgetBuddy` currently contains only a starter multiplatform scaffold
+- `budget-buddy-web-app` defines the product behavior
+- `budget-buddy-contracts/specs/openapi.yaml` defines the API surface
+- `BudgetBuddy` implements this behavior on iOS and macOS
 
 ## Current Product Areas
 
@@ -90,7 +90,7 @@ The web app uses OIDC with:
 - centralized 401 handling that redirects back to the identity provider
 - restoration of the pre-login route via stored URL state
 
-The native app should preserve the behavior goals, not the browser implementation details.
+The native app preserves the behavior goals through native OIDC flows and Keychain-based token storage rather than replicating browser implementation details.
 
 ### Resilience And Status Messaging
 
@@ -102,7 +102,7 @@ The web app includes product-level resilience affordances:
 - screen-level error handling
 - toast notifications for success and failure feedback
 
-These should be treated as real product requirements for the native app.
+These are treated as real product requirements for the native app.
 
 ## API Reality To Preserve
 
@@ -141,7 +141,7 @@ Authentication is bearer-token based, and error payloads use RFC 9457 problem de
 - manual reload affordance
 - install prompt
 
-These features may be useful on the web because of browser constraints, PWA behavior, or custom styling choices. Native should keep only the preferences that materially improve the experience.
+These features may be useful on the web because of browser constraints, PWA behavior, or custom styling choices. Native keeps only the preferences that materially improve the experience.
 
 ### Web-Only Behaviors To Translate, Not Copy
 
@@ -152,7 +152,7 @@ These features may be useful on the web because of browser constraints, PWA beha
 - URL query parameter persistence for filter state
 - page reload as an update mechanism
 
-## Planning Principle
+## Implementation Principle
 
 Treat the native app as a new client built from stable product concepts:
 
@@ -162,4 +162,4 @@ Treat the native app as a new client built from stable product concepts:
 - categories
 - preferences
 
-The native implementation should stay contract-aligned with the current backend while replacing web-specific mechanics with native patterns.
+The native implementation stays contract-aligned with the current backend while using native patterns for authentication, navigation, and persistence.

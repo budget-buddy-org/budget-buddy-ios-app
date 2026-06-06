@@ -26,7 +26,7 @@ Status legend:
 - [x] Integrate the generated Swift contracts from `budget-buddy-contracts`
 - [x] Decode RFC 9457 problem details into shared native error types
 - [x] Implement consistent sign-out and expired-session handling
-- [ ] Verify authenticated calls to categories and transactions succeed through the shared client
+- [x] Verify authenticated calls to categories and transactions succeed through the shared client
 
 ## Phase 2: Transactions
 
@@ -39,7 +39,9 @@ Status legend:
 - [x] Add list invalidation and refresh behavior after transaction mutations
 - [x] Add optimistic delete behavior where it remains safe and understandable
 - [x] Implement dashboard drill-down navigation into filtered transaction views
-- [ ] Verify transaction amount handling uses minor units consistently in display and editing
+- [x] Implement transaction search (dedicated search tab with independent model)
+- [x] Implement tap-to-edit for transaction rows
+- [x] Verify transaction amount handling uses minor units consistently in display and editing
 
 ## Phase 3: Categories
 
@@ -52,6 +54,7 @@ Status legend:
 - [x] Implement category delete undo behavior if the native UX decision keeps it
 - [x] Propagate category changes into transaction forms and dashboard labeling
 - [x] Implement category loading, empty, and error states
+- [x] Add optional monthly budget field to category create/edit flows
 
 ## Phase 4: Dashboard
 
@@ -64,6 +67,12 @@ Status legend:
 - [x] Implement a fallback dashboard aggregation path over paginated transactions with explicit fetch caps
 - [ ] Verify dashboard calculations remain accurate for the selected period
 - [ ] Review dashboard performance on iPhone, iPad, and macOS
+
+## Phase 4b: Charts
+
+- [x] Implement Charts feature with category breakdown, monthly income/expense, net balance trend, and daily spending charts
+- [x] Add shared TimeRange selector used by Dashboard and Charts
+- [x] Add CurrencyResolver for consistent currency display across screens
 
 ## Phase 5: Settings, Resilience, And Polish
 
@@ -85,3 +94,4 @@ Status legend:
 - [ ] Revisit the backlog when dashboard contracts or auth requirements change
 - [ ] Review web-only behaviors and confirm they are translated or dropped intentionally
 - [ ] Keep documentation synchronized with completed implementation milestones
+- [ ] Keep SharedUI component documentation in AGENTS.md synchronized as new components are added
