@@ -96,72 +96,36 @@ struct AppLockCoordinatorTests {
 
     @Test("isLocked false when no auth method is enabled")
     func notLockedWhenDisabled() {
-        let coordinator = AppLockCoordinator(
-            biometricService: StubBiometricService(),
-            pinStore: StubPINStore(),
-            preferences: StubAppLockPreferences(biometric: false, pin: false)
-        )
+        let coordinator = makeCoordinator(preferences: StubAppLockPreferences(biometric: false, pin: false))
         coordinator.lockIfEnabled()
         #expect(!coordinator.isLocked)
     }
 
     @Test("isLocked true when PIN is enabled and lockIfEnabled called")
     func lockedWhenPINEnabled() {
-        let prefs = StubAppLockPreferences(biometric: false, pin: true)
-        let coordinator = AppLockCoordinator(
-            biometricService: StubBiometricService(),
-            pinStore: StubPINStore(),
-            preferences: prefs
-        )
+        let coordinator = makeCoordinator(preferences: StubAppLockPreferences(biometric: false, pin: true))
         coordinator.lockIfEnabled()
         #expect(coordinator.isLocked)
     }
 
-    @Test("shouldLockAfterBackground returns false when disabled")
-    func noLockAfterBackgroundWhenDisabled() {
-        let coordinator = AppLockCoordinator(
-            biometricService: StubBiometricService(),
-            pinStore: StubPINStore(),
-            preferences: StubAppLockPreferences(biometric: false, pin: false)
+    @Test("shouldLockAfterBackground respects enablement and timeout", arguments: [
+        BackgroundLockScenario(biometric: false, pin: false, timeout: 60, elapsed: 300, expected: false),
+        BackgroundLockScenario(biometric: false, pin: true, timeout: 30, elapsed: 60, expected: true),
+        BackgroundLockScenario(biometric: false, pin: true, timeout: 300, elapsed: 10, expected: false),
+    ])
+    func shouldLockAfterBackground(_ scenario: BackgroundLockScenario) {
+        let coordinator = makeCoordinator(
+            preferences: StubAppLockPreferences(biometric: scenario.biometric, pin: scenario.pin, timeout: scenario.timeout)
         )
-        let longAgo = Date().addingTimeInterval(-300)
-        #expect(!coordinator.shouldLockAfterBackground(since: longAgo))
-    }
-
-    @Test("shouldLockAfterBackground returns true after timeout elapsed")
-    func lockAfterTimeoutElapsed() {
-        let prefs = StubAppLockPreferences(biometric: false, pin: true, timeout: 30)
-        let coordinator = AppLockCoordinator(
-            biometricService: StubBiometricService(),
-            pinStore: StubPINStore(),
-            preferences: prefs
-        )
-        let longAgo = Date().addingTimeInterval(-60)
-        #expect(coordinator.shouldLockAfterBackground(since: longAgo))
-    }
-
-    @Test("shouldLockAfterBackground returns false before timeout elapses")
-    func noLockBeforeTimeoutElapsed() {
-        let prefs = StubAppLockPreferences(biometric: false, pin: true, timeout: 300)
-        let coordinator = AppLockCoordinator(
-            biometricService: StubBiometricService(),
-            pinStore: StubPINStore(),
-            preferences: prefs
-        )
-        let recentlyBackgrounded = Date().addingTimeInterval(-10)
-        #expect(!coordinator.shouldLockAfterBackground(since: recentlyBackgrounded))
+        let backgroundedAt = Date().addingTimeInterval(-scenario.elapsed)
+        #expect(coordinator.shouldLockAfterBackground(since: backgroundedAt) == scenario.expected)
     }
 
     @Test("submitPIN unlocks with correct PIN")
     func submitCorrectPIN() throws {
         let store = StubPINStore()
         try store.setPIN("1234")
-        let prefs = StubAppLockPreferences(biometric: false, pin: true)
-        let coordinator = AppLockCoordinator(
-            biometricService: StubBiometricService(),
-            pinStore: store,
-            preferences: prefs
-        )
+        let coordinator = makeCoordinator(pinStore: store, preferences: StubAppLockPreferences(biometric: false, pin: true))
         coordinator.lockIfEnabled()
         coordinator.submitPIN("1234")
         #expect(!coordinator.isLocked)
@@ -172,12 +136,7 @@ struct AppLockCoordinatorTests {
     func submitWrongPIN() throws {
         let store = StubPINStore()
         try store.setPIN("1234")
-        let prefs = StubAppLockPreferences(biometric: false, pin: true)
-        let coordinator = AppLockCoordinator(
-            biometricService: StubBiometricService(),
-            pinStore: store,
-            preferences: prefs
-        )
+        let coordinator = makeCoordinator(pinStore: store, preferences: StubAppLockPreferences(biometric: false, pin: true))
         coordinator.lockIfEnabled()
         coordinator.submitPIN("9999")
         #expect(coordinator.isLocked)
@@ -188,11 +147,7 @@ struct AppLockCoordinatorTests {
     func enablePIN() throws {
         let store = StubPINStore()
         let prefs = StubAppLockPreferences(biometric: false, pin: false)
-        let coordinator = AppLockCoordinator(
-            biometricService: StubBiometricService(),
-            pinStore: store,
-            preferences: prefs
-        )
+        let coordinator = makeCoordinator(pinStore: store, preferences: prefs)
         try coordinator.enablePIN("5678")
         #expect(store.hasPIN)
         #expect(prefs.isPINEnabled)
@@ -203,45 +158,27 @@ struct AppLockCoordinatorTests {
         let store = StubPINStore()
         try store.setPIN("5678")
         let prefs = StubAppLockPreferences(biometric: false, pin: true)
-        let coordinator = AppLockCoordinator(
-            biometricService: StubBiometricService(),
-            pinStore: store,
-            preferences: prefs
-        )
+        let coordinator = makeCoordinator(pinStore: store, preferences: prefs)
         try coordinator.disablePIN()
         #expect(!store.hasPIN)
         #expect(!prefs.isPINEnabled)
     }
 
-    @Test("verifyCurrentPIN returns false for wrong PIN")
-    func verifyCurrentPINWrong() throws {
+    @Test("verifyCurrentPIN matches only the stored PIN", arguments: [
+        (candidate: "1234", expected: true),
+        (candidate: "9999", expected: false),
+    ])
+    func verifyCurrentPIN(candidate: String, expected: Bool) throws {
         let store = StubPINStore()
         try store.setPIN("1234")
-        let coordinator = AppLockCoordinator(
-            biometricService: StubBiometricService(),
-            pinStore: store,
-            preferences: StubAppLockPreferences()
-        )
-        #expect(try !coordinator.verifyCurrentPIN("9999"))
-    }
-
-    @Test("verifyCurrentPIN returns true for correct PIN")
-    func verifyCurrentPINCorrect() throws {
-        let store = StubPINStore()
-        try store.setPIN("1234")
-        let coordinator = AppLockCoordinator(
-            biometricService: StubBiometricService(),
-            pinStore: store,
-            preferences: StubAppLockPreferences()
-        )
-        #expect(try coordinator.verifyCurrentPIN("1234"))
+        let coordinator = makeCoordinator(pinStore: store)
+        #expect(try coordinator.verifyCurrentPIN(candidate) == expected)
     }
 
     @Test("tryBiometricAuth falls back to PIN when biometrics are cancelled")
     func biometricCancelledFallsBackToPIN() async {
-        let coordinator = AppLockCoordinator(
-            biometricService: StubBiometricService(biometricType: .faceID, canEvaluate: true, authError: .cancelled),
-            pinStore: StubPINStore(),
+        let coordinator = makeCoordinator(
+            biometric: StubBiometricService(biometricType: .faceID, canEvaluate: true, authError: .cancelled),
             preferences: StubAppLockPreferences(biometric: true, pin: true)
         )
         coordinator.lockIfEnabled()
@@ -252,14 +189,23 @@ struct AppLockCoordinatorTests {
 
     @Test("tryBiometricAuth unlocks on success")
     func biometricSuccessUnlocks() async {
-        let coordinator = AppLockCoordinator(
-            biometricService: StubBiometricService(biometricType: .faceID, canEvaluate: true, authError: nil),
-            pinStore: StubPINStore(),
+        let coordinator = makeCoordinator(
+            biometric: StubBiometricService(biometricType: .faceID, canEvaluate: true, authError: nil),
             preferences: StubAppLockPreferences(biometric: true, pin: false)
         )
         coordinator.lockIfEnabled()
         await coordinator.tryBiometricAuth()
         #expect(!coordinator.isLocked)
+    }
+
+    // MARK: - Helpers
+
+    private func makeCoordinator(
+        biometric: StubBiometricService = StubBiometricService(),
+        pinStore: StubPINStore = StubPINStore(),
+        preferences: StubAppLockPreferences = StubAppLockPreferences()
+    ) -> AppLockCoordinator {
+        AppLockCoordinator(biometricService: biometric, pinStore: pinStore, preferences: preferences)
     }
 }
 
@@ -268,16 +214,15 @@ struct AppLockCoordinatorTests {
 @Suite("PINHasher")
 struct PINHasherTests {
 
-    @Test("verify succeeds for the correct PIN")
-    func verifyCorrectPIN() {
+    @Test("verify accepts the correct PIN and rejects everything else", arguments: [
+        (candidate: "1234", expected: true),
+        (candidate: "9999", expected: false),
+        (candidate: "12345", expected: false),
+        (candidate: "", expected: false),
+    ])
+    func verify(candidate: String, expected: Bool) {
         let blob = PINHasher.makeStoredBlob(pin: "1234")
-        #expect(PINHasher.verify(pin: "1234", against: blob))
-    }
-
-    @Test("verify fails for a wrong PIN")
-    func verifyWrongPIN() {
-        let blob = PINHasher.makeStoredBlob(pin: "1234")
-        #expect(!PINHasher.verify(pin: "9999", against: blob))
+        #expect(PINHasher.verify(pin: candidate, against: blob) == expected)
     }
 
     @Test("stored blob never contains the plaintext PIN")
@@ -305,6 +250,19 @@ struct PINHasherTests {
 }
 
 // MARK: - Test doubles
+
+/// Input for the parameterized `shouldLockAfterBackground` test.
+struct BackgroundLockScenario: Sendable, CustomTestStringConvertible {
+    let biometric: Bool
+    let pin: Bool
+    let timeout: TimeInterval
+    let elapsed: TimeInterval
+    let expected: Bool
+
+    var testDescription: String {
+        "biometric=\(biometric) pin=\(pin) timeout=\(Int(timeout))s elapsed=\(Int(elapsed))s → \(expected)"
+    }
+}
 
 final class StubPINStore: PINStore, @unchecked Sendable {
     private var storedPIN: String?
