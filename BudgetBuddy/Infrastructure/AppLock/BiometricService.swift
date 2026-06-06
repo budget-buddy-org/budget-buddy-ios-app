@@ -50,7 +50,9 @@ struct LiveBiometricService: BiometricService {
     var canEvaluate: Bool {
         let context = LAContext()
         var error: NSError?
-        return context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
+        // `.deviceOwnerAuthentication` is satisfiable by biometrics *or* the
+        // device passcode, so app lock is usable whenever a passcode is set.
+        return context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error)
     }
 
     func authenticate(reason: String) async throws {

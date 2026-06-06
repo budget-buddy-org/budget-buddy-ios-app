@@ -75,10 +75,6 @@ extension Container {
         self { LiveBiometricService() as BiometricService }.singleton
     }
 
-    var pinStore: Factory<PINStore> {
-        self { KeychainPINStore() as PINStore }.singleton
-    }
-
     var appLockPreferences: Factory<AppLockPreferences> {
         self { UserDefaultsAppLockPreferences() as AppLockPreferences }.singleton
     }
