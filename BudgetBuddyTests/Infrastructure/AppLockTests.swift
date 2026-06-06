@@ -213,8 +213,8 @@ struct AppLockCoordinatorTests {
         #expect(!prefs.isPINEnabled)
     }
 
-    @Test("changePIN returns false for wrong old PIN")
-    func changePINWrongOld() throws {
+    @Test("verifyCurrentPIN returns false for wrong PIN")
+    func verifyCurrentPINWrong() throws {
         let store = StubPINStore()
         try store.setPIN("1234")
         let coordinator = AppLockCoordinator(
@@ -222,12 +222,11 @@ struct AppLockCoordinatorTests {
             pinStore: store,
             preferences: StubAppLockPreferences()
         )
-        let changed = try coordinator.changePIN(from: "9999", to: "5678")
-        #expect(!changed)
+        #expect(try !coordinator.verifyCurrentPIN("9999"))
     }
 
-    @Test("changePIN succeeds with correct old PIN")
-    func changePINCorrectOld() throws {
+    @Test("verifyCurrentPIN returns true for correct PIN")
+    func verifyCurrentPINCorrect() throws {
         let store = StubPINStore()
         try store.setPIN("1234")
         let coordinator = AppLockCoordinator(
@@ -235,10 +234,73 @@ struct AppLockCoordinatorTests {
             pinStore: store,
             preferences: StubAppLockPreferences()
         )
-        let changed = try coordinator.changePIN(from: "1234", to: "5678")
-        #expect(changed)
-        let valid = try store.validatePIN("5678")
-        #expect(valid)
+        #expect(try coordinator.verifyCurrentPIN("1234"))
+    }
+
+    @Test("tryBiometricAuth falls back to PIN when biometrics are cancelled")
+    func biometricCancelledFallsBackToPIN() async {
+        let coordinator = AppLockCoordinator(
+            biometricService: StubBiometricService(biometricType: .faceID, canEvaluate: true, authError: .cancelled),
+            pinStore: StubPINStore(),
+            preferences: StubAppLockPreferences(biometric: true, pin: true)
+        )
+        coordinator.lockIfEnabled()
+        await coordinator.tryBiometricAuth()
+        #expect(coordinator.showPINEntry)
+        #expect(coordinator.isLocked)
+    }
+
+    @Test("tryBiometricAuth unlocks on success")
+    func biometricSuccessUnlocks() async {
+        let coordinator = AppLockCoordinator(
+            biometricService: StubBiometricService(biometricType: .faceID, canEvaluate: true, authError: nil),
+            pinStore: StubPINStore(),
+            preferences: StubAppLockPreferences(biometric: true, pin: false)
+        )
+        coordinator.lockIfEnabled()
+        await coordinator.tryBiometricAuth()
+        #expect(!coordinator.isLocked)
+    }
+}
+
+// MARK: - PINHasher tests
+
+@Suite("PINHasher")
+struct PINHasherTests {
+
+    @Test("verify succeeds for the correct PIN")
+    func verifyCorrectPIN() {
+        let blob = PINHasher.makeStoredBlob(pin: "1234")
+        #expect(PINHasher.verify(pin: "1234", against: blob))
+    }
+
+    @Test("verify fails for a wrong PIN")
+    func verifyWrongPIN() {
+        let blob = PINHasher.makeStoredBlob(pin: "1234")
+        #expect(!PINHasher.verify(pin: "9999", against: blob))
+    }
+
+    @Test("stored blob never contains the plaintext PIN")
+    func blobHasNoPlaintext() {
+        let pin = "1234"
+        let blob = PINHasher.makeStoredBlob(pin: pin)
+        #expect(!blob.contains(Data(pin.utf8)))
+    }
+
+    @Test("same PIN produces different blobs due to random salt")
+    func saltMakesBlobsUnique() {
+        let first = PINHasher.makeStoredBlob(pin: "1234")
+        let second = PINHasher.makeStoredBlob(pin: "1234")
+        #expect(first != second)
+        // ...yet both still verify the same PIN.
+        #expect(PINHasher.verify(pin: "1234", against: first))
+        #expect(PINHasher.verify(pin: "1234", against: second))
+    }
+
+    @Test("derive is deterministic for the same PIN and salt")
+    func deriveDeterministic() {
+        let salt = PINHasher.makeSalt()
+        #expect(PINHasher.derive(pin: "1234", salt: salt) == PINHasher.derive(pin: "1234", salt: salt))
     }
 }
 
@@ -291,9 +353,15 @@ final class StubPINStore: PINStore, @unchecked Sendable {
 }
 
 struct StubBiometricService: BiometricService {
-    var biometricType: BiometricType { .none }
-    var canEvaluate: Bool { false }
-    func authenticate(reason _: String) async throws { throw BiometricError.notAvailable }
+    var biometricType: BiometricType = .none
+    var canEvaluate: Bool = false
+    var authError: BiometricError? = .notAvailable
+
+    func authenticate(reason _: String) async throws {
+        if let authError {
+            throw authError
+        }
+    }
 }
 
 final class StubAppLockPreferences: AppLockPreferences, @unchecked Sendable {

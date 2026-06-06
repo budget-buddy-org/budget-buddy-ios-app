@@ -15,7 +15,7 @@ struct PINSetupView: View {
     @State private var step: Step
     @State private var newPIN: String = ""
     @State private var errorMessage: String?
-    @State private var pinViewID = UUID()
+    @State private var errorTrigger = 0
 
     @Environment(AppLockCoordinator.self) private var coordinator
 
@@ -49,8 +49,7 @@ struct PINSetupView: View {
                         .transition(.opacity)
                 }
 
-                PINEntryView(onComplete: handleEntry)
-                    .id(pinViewID)
+                PINEntryView(onComplete: handleEntry, errorTrigger: errorTrigger)
 
                 Spacer()
             }
@@ -90,7 +89,7 @@ struct PINSetupView: View {
         switch step {
         case .verifyOld:
             do {
-                let valid = try coordinator.pinStore.validatePIN(pin)
+                let valid = try coordinator.verifyCurrentPIN(pin)
                 if valid {
                     step = .enterNew
                 } else {
@@ -121,7 +120,7 @@ struct PINSetupView: View {
     }
 
     private func refreshPINView() {
-        pinViewID = UUID()
+        errorTrigger += 1
     }
 }
 

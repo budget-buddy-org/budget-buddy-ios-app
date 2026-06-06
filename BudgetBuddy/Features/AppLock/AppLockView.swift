@@ -2,7 +2,7 @@ import SwiftUI
 
 struct AppLockView: View {
     @Environment(AppLockCoordinator.self) private var coordinator
-    @State private var pinViewID = UUID()
+    @State private var pinErrorCount = 0
 
     var body: some View {
         ZStack {
@@ -93,10 +93,9 @@ struct AppLockView: View {
             PINEntryView(onComplete: { pin in
                 coordinator.submitPIN(pin)
                 if coordinator.pinError != nil || coordinator.lockoutUntil != nil {
-                    pinViewID = UUID()
+                    pinErrorCount += 1
                 }
-            })
-            .id(pinViewID)
+            }, errorTrigger: pinErrorCount)
 
             Spacer()
 
@@ -131,16 +130,20 @@ private struct LockoutCountdownView: View {
     @State private var remaining: Int = 0
 
     var body: some View {
-        Text("Too many attempts. Try again in \(remaining)s")
-            .font(.callout)
-            .foregroundStyle(.orange)
-            .task {
-                while Date() < until {
-                    remaining = max(0, Int(ceil(until.timeIntervalSinceNow)))
-                    try? await Task.sleep(for: .seconds(1))
-                }
-                remaining = 0
+        Group {
+            if remaining > 0 {
+                Text("Too many attempts. Try again in \(remaining)s")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
             }
+        }
+        .task {
+            while Date() < until {
+                remaining = max(0, Int(ceil(until.timeIntervalSinceNow)))
+                try? await Task.sleep(for: .seconds(1))
+            }
+            remaining = 0
+        }
     }
 }
 

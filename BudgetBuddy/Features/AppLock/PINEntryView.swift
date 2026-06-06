@@ -4,6 +4,9 @@ struct PINEntryView: View {
     static let pinLength = 4
 
     let onComplete: (String) -> Void
+    /// Increment from the parent to shake the dots and clear entered digits
+    /// (e.g. after a wrong PIN).
+    var errorTrigger: Int = 0
 
     @State private var digits: [Int] = []
     @State private var shakeAmount: CGFloat = 0
@@ -12,6 +15,9 @@ struct PINEntryView: View {
         VStack(spacing: 40) {
             dotsRow
             padGrid
+        }
+        .onChange(of: errorTrigger) { _, _ in
+            triggerErrorShake()
         }
     }
 
@@ -54,7 +60,7 @@ struct PINEntryView: View {
         }
     }
 
-    func triggerErrorShake() {
+    private func triggerErrorShake() {
         withAnimation(.interpolatingSpring(stiffness: 500, damping: 10)) {
             shakeAmount += 1
         }

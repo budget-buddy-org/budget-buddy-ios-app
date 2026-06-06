@@ -57,14 +57,17 @@ struct LiveBiometricService: BiometricService {
         let context = LAContext()
         var policyError: NSError?
 
-        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &policyError) else {
+        // `.deviceOwnerAuthentication` adds automatic fallback to the device
+        // passcode (validated in the Secure Enclave) when biometrics fail or
+        // are unavailable — the app never sees the passcode.
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &policyError) else {
             let code = (policyError as? LAError)?.code
             throw code == .biometryNotEnrolled ? BiometricError.notEnrolled : BiometricError.notAvailable
         }
 
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             context.evaluatePolicy(
-                .deviceOwnerAuthenticationWithBiometrics,
+                .deviceOwnerAuthentication,
                 localizedReason: reason
             ) { success, error in
                 if success {

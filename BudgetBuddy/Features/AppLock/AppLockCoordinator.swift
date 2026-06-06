@@ -7,13 +7,14 @@ import OSLog
 @Observable
 final class AppLockCoordinator {
     private let biometricService: BiometricService
-    let pinStore: PINStore
-    let preferences: AppLockPreferences
+    private let pinStore: PINStore
+    private let preferences: AppLockPreferences
 
     private(set) var isLocked: Bool = false
     private(set) var showPINEntry: Bool = false
     private(set) var pinError: String?
     private(set) var lockoutUntil: Date?
+    private var isAuthenticating: Bool = false
 
     var isEnabled: Bool {
         preferences.isBiometricEnabled || preferences.isPINEnabled
@@ -57,12 +58,15 @@ final class AppLockCoordinator {
     }
 
     func tryBiometricAuth() async {
+        guard !isAuthenticating else { return }
         guard canUseBiometrics else {
             if preferences.isPINEnabled {
                 showPINEntry = true
             }
             return
         }
+        isAuthenticating = true
+        defer { isAuthenticating = false }
         do {
             try await biometricService.authenticate(reason: "Unlock BudgetBuddy")
             unlock()
@@ -132,11 +136,9 @@ final class AppLockCoordinator {
         preferences.setPINEnabled(false)
     }
 
-    func changePIN(from oldPIN: String, to newPIN: String) throws -> Bool {
-        guard try pinStore.validatePIN(oldPIN) else {
-            return false
-        }
-        try pinStore.setPIN(newPIN)
-        return true
+    /// Verifies a PIN against the stored one without changing lock state.
+    /// Used by the PIN-change flow so views stay behind the coordinator.
+    func verifyCurrentPIN(_ pin: String) throws -> Bool {
+        try pinStore.validatePIN(pin)
     }
 }

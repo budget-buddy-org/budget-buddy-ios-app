@@ -4,6 +4,7 @@ struct AppLockSettingsSection: View {
     @Environment(AppLockCoordinator.self) private var coordinator
     @State private var showPINSetup = false
     @State private var showDisablePINConfirmation = false
+    @State private var pinErrorMessage: String?
 
     var body: some View {
         Section("Security") {
@@ -44,18 +45,24 @@ struct AppLockSettingsSection: View {
             PINSetupView(
                 mode: coordinator.hasPIN ? .change : .create,
                 onSave: { pin in
+                    showPINSetup = false
                     do {
                         try coordinator.enablePIN(pin)
                     } catch {
-                        // PIN was still set even if preference write fails in tests
+                        pinErrorMessage = error.localizedDescription
                     }
-                    showPINSetup = false
                 },
                 onCancel: {
                     showPINSetup = false
                 }
             )
         }
+        .alert(
+            "Couldn't Save PIN",
+            isPresented: Binding(get: { pinErrorMessage != nil }, set: { if !$0 { pinErrorMessage = nil } }),
+            actions: { Button("OK", role: .cancel) {} },
+            message: { Text(pinErrorMessage ?? "") }
+        )
         .confirmationDialog(
             "Disable PIN Protection?",
             isPresented: $showDisablePINConfirmation,
