@@ -58,6 +58,10 @@ struct SettingsRootView: View {
                 )
             }
 
+            if coordinator.sessionState != .demo {
+                AppLockSettingsSection()
+            }
+
             Section("About") {
                 LabeledContent("Version", value: model.appVersion)
                 LabeledContent("Build", value: model.buildNumber)
@@ -153,4 +157,5 @@ private final class SettingsFeatureModel {
 #Preview {
     NavigationStack { SettingsRootView() }
         .environment(RootCoordinator(connectivityMonitor: MockConnectivityMonitor()))
+        .environment(AppLockCoordinator())
 }

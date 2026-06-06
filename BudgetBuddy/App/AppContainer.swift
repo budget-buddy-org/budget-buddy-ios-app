@@ -70,4 +70,16 @@ extension Container {
     var connectivityMonitor: Factory<ConnectivityMonitor> {
         self { NWConnectivityMonitor() as ConnectivityMonitor }.singleton
     }
+
+    var biometricService: Factory<BiometricService> {
+        self { LiveBiometricService() as BiometricService }.singleton
+    }
+
+    var pinStore: Factory<PINStore> {
+        self { KeychainPINStore() as PINStore }.singleton
+    }
+
+    var appLockPreferences: Factory<AppLockPreferences> {
+        self { UserDefaultsAppLockPreferences() as AppLockPreferences }.singleton
+    }
 }

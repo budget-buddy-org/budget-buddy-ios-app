@@ -47,4 +47,16 @@ enum AID {
         static let signOutButton = "settings.signOutButton"
         static let exitDemoButton = "settings.exitDemoButton"
     }
+
+    enum AppLock {
+        static let biometricButton = "appLock.biometricButton"
+        static let usePINButton = "appLock.usePINButton"
+        static let useBiometricButton = "appLock.useBiometricButton"
+        static let pinDeleteButton = "appLock.pinDeleteButton"
+        static let biometricToggle = "appLock.biometricToggle"
+        static let pinToggle = "appLock.pinToggle"
+        static let changePINButton = "appLock.changePINButton"
+
+        static func pinDigitButton(_ digit: String) -> String { "appLock.pin.\(digit)" }
+    }
 }

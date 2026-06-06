@@ -30,5 +30,7 @@
 	<string>$(OIDC_ISSUER)</string>
 	<key>OIDC_SCOPES</key>
 	<string>$(OIDC_SCOPES)</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>BudgetBuddy uses Face ID to quickly and securely unlock the app.</string>
 </dict>
 </plist>
