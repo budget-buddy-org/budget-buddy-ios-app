@@ -42,6 +42,7 @@ BudgetBuddy/
 │   └── Mocks/              # MockData + MockRepositories for previews/tests
 ├── BudgetBuddyTests/
 ├── BudgetBuddyUITests/
+├── WidgetExtension/        # WidgetKit extension — home-screen widgets + Control Center control
 ├── Config/                 # Build configuration / xcconfig files
 ├── Docs/                   # Architecture and planning documents (read these first)
 │   ├── 01-overview.md
@@ -174,6 +175,7 @@ Open tasks (from `Docs/05-tasks-backlog.md`):
 5. **Token refresh deduplication** — `OIDCAuthCoordinator` coalesces concurrent refresh calls into one `Task`. Do not bypass this with a second refresh path.
 6. **Auth actor isolation** — `OIDCAuthCoordinator` is an `actor`; never store a mutable copy of its internal state outside the actor.
 7. **Schema-driven validation** — User input must be validated against contract-generated rules via `SchemaValidation`. Never hardcode limits; they come from the contracts package.
+8. **Widget extension isolation** — `WidgetExtension` must not link `BudgetBuddyContracts`, access `Container.shared` (FactoryKit), or touch Keychain / auth. All data passes through `WidgetSnapshotStore` (App Group JSON). Amounts are `Int64` minor units; format via `TransactionAmountFormatter` only at display time.
 
 ---
 
@@ -201,6 +203,7 @@ Prefix every commit with one or more brackets indicating the component (and opti
 | `[API]` | `Infrastructure/API/` |
 | `[Core]` | Infrastructure, DI, bootstrap, repositories |
 | `[UI]` | `SharedUI/`, design tokens, reusable components |
+| `[Widgets]` | `WidgetExtension/` |
 | `[Tests]` | `BudgetBuddyTests/`, `BudgetBuddyUITests/` |
 | `[CI]` | `.github/`, `ci_scripts/`, build config |
 

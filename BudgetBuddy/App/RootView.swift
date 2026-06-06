@@ -1,3 +1,5 @@
+import BudgetBuddyShared
+import BudgetBuddySharedUI
 import SwiftUI
 
 struct RootView: View {
@@ -26,6 +28,10 @@ struct RootView: View {
         }
         .environment(coordinator)
         .preferredColorScheme(colorScheme)
+        .onOpenURL { url in
+            guard let link = DeepLink(url: url) else { return }
+            coordinator.handle(link)
+        }
         .task {
             await coordinator.start()
         }

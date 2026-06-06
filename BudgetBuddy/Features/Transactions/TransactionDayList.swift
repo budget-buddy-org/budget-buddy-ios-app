@@ -1,4 +1,6 @@
 import BudgetBuddyContracts
+import BudgetBuddyShared
+import BudgetBuddySharedUI
 import SwiftUI
 
 /// The date-grouped transaction list shared by the Transactions screen and the search

@@ -1,4 +1,6 @@
 import BudgetBuddyContracts
+import BudgetBuddyShared
+import BudgetBuddySharedUI
 import SwiftUI
 
 struct TransactionEditorView: View {

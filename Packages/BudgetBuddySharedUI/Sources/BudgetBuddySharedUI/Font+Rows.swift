@@ -15,7 +15,7 @@ import SwiftUI
 /// - `rowAmount`: a trailing monetary value; numerals are monospaced so amounts
 ///   align vertically across rows. Sign/emphasis is carried by `AmountStyle`,
 ///   never by size.
-extension Font {
+public extension Font {
     static let rowTitle = Font.body
     static let rowSubtitle = Font.footnote
     static let rowMetadata = Font.caption

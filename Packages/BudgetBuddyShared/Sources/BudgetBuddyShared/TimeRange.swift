@@ -1,8 +1,8 @@
+import AppIntents
 import Foundation
 
-/// A selectable time period, shared by the Dashboard and Charts date selectors
-/// so both screens offer the same options.
-enum TimeRange: String, CaseIterable, Identifiable {
+/// A selectable time period, shared by the Dashboard, Charts, and widget configuration.
+public enum TimeRange: String, CaseIterable, Identifiable, Sendable {
     case thisMonth
     case lastMonth
     case threeMonths
@@ -10,9 +10,9 @@ enum TimeRange: String, CaseIterable, Identifiable {
     case year
     case all
 
-    var id: String { rawValue }
+    public var id: String { rawValue }
 
-    var title: String {
+    public var title: String {
         switch self {
         case .thisMonth: "This Month"
         case .lastMonth: "Last Month"
@@ -24,7 +24,7 @@ enum TimeRange: String, CaseIterable, Identifiable {
     }
 
     /// Date interval for the range, or `nil` for "all time".
-    func interval(now: Date = .now, calendar: Calendar = .current) -> DateInterval? {
+    public func interval(now: Date = .now, calendar: Calendar = .current) -> DateInterval? {
         switch self {
         case .all:
             return nil
@@ -49,5 +49,19 @@ enum TimeRange: String, CaseIterable, Identifiable {
             return nil
         }
         return DateInterval(start: start, end: end)
+    }
+}
+
+extension TimeRange: AppEnum {
+    public static var typeDisplayRepresentation: TypeDisplayRepresentation { "Time Range" }
+    public static var caseDisplayRepresentations: [TimeRange: DisplayRepresentation] {
+        [
+            .thisMonth:   "This Month",
+            .lastMonth:   "Last Month",
+            .threeMonths: "Last 3 Months",
+            .sixMonths:   "Last 6 Months",
+            .year:        "This Year",
+            .all:         "All Time",
+        ]
     }
 }

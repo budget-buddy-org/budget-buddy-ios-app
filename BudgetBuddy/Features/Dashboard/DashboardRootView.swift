@@ -1,3 +1,5 @@
+import BudgetBuddyShared
+import BudgetBuddySharedUI
 import SwiftUI
 import BudgetBuddyContracts
 import FactoryKit
@@ -46,6 +48,11 @@ struct DashboardRootView: View {
                                 Button("Done") { showCharts = false }
                             }
                         }
+                }
+            }
+            .task(id: coordinator.pendingDashboardRange) {
+                if let range = coordinator.consumePendingDashboardRange() {
+                    model.selectedRange = range
                 }
             }
             .task(id: model.selectedRange) {

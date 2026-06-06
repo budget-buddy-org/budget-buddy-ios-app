@@ -1,6 +1,7 @@
 import BudgetBuddyContracts
 import SwiftUI
 import FactoryKit
+import BudgetBuddySharedUI
 
 struct TransactionsRootView: View {
     @Environment(RootCoordinator.self) private var coordinator
@@ -42,6 +43,9 @@ struct TransactionsRootView: View {
                     await model.showTransactions(with: pendingFilters)
                 } else {
                     await model.loadIfNeeded()
+                }
+                if coordinator.consumePendingAddTransaction() {
+                    await model.presentCreate()
                 }
             }
             .sheet(isPresented: filtersSheetBinding) {

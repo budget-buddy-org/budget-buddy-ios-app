@@ -1,3 +1,4 @@
+import BudgetBuddySharedUI
 import SwiftUI
 import Charts
 import BudgetBuddyContracts

@@ -1,3 +1,4 @@
+import BudgetBuddyShared
 import BudgetBuddyContracts
 import FactoryKit
 import Foundation
@@ -90,6 +91,8 @@ final class RootCoordinator {
     private(set) var dependencies: AppDependencies?
     var selectedSection: AppSection = .dashboard
     var isPresentingSettings = false
+    private(set) var pendingAddTransaction = false
+    private(set) var pendingDashboardRange: TimeRange? = nil
     private(set) var categoriesDiagnostics: DiagnosticsState = .idle
     private(set) var transactionsDiagnostics: DiagnosticsState = .idle
     private(set) var pendingTransactionsFilters: TransactionsFeatureModel.Filters?
@@ -212,6 +215,29 @@ final class RootCoordinator {
         Logger.core.debug("rootCoordinator: diagnostics — categories=\(String(describing: self.categoriesDiagnostics)) transactions=\(String(describing: self.transactionsDiagnostics))")
     }
 
+    func handle(_ link: DeepLink) {
+        switch link {
+        case .dashboard(let range):
+            selectedSection = .dashboard
+            pendingDashboardRange = range
+        case .transactions:
+            selectedSection = .transactions
+        case .addTransaction:
+            selectedSection = .transactions
+            pendingAddTransaction = true
+        }
+    }
+
+    func consumePendingAddTransaction() -> Bool {
+        defer { pendingAddTransaction = false }
+        return pendingAddTransaction
+    }
+
+    func consumePendingDashboardRange() -> TimeRange? {
+        defer { pendingDashboardRange = nil }
+        return pendingDashboardRange
+    }
+
     func showTransactions(with filters: TransactionsFeatureModel.Filters) {
         pendingTransactionsFilters = filters
         selectedSection = .transactions
@@ -275,5 +301,7 @@ final class RootCoordinator {
         categoriesDiagnostics = .idle
         transactionsDiagnostics = .idle
         pendingTransactionsFilters = nil
+        pendingAddTransaction = false
+        pendingDashboardRange = nil
     }
 }

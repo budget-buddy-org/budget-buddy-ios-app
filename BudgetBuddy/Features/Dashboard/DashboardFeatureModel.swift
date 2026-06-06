@@ -1,7 +1,10 @@
+import BudgetBuddyShared
+import BudgetBuddySharedUI
 import FactoryKit
 import Foundation
 import Observation
 import OSLog
+import WidgetKit
 
 @MainActor
 @Observable
@@ -41,6 +44,13 @@ final class DashboardFeatureModel {
             summary = result
             viewState = result.breakdowns.isEmpty ? .empty : .loaded
             Logger.ui.debug("dashboard: loaded summary")
+            let range = selectedRange
+            Task.detached(priority: .utility) {
+                let snapshot = WidgetSnapshot(result)
+                try? WidgetSnapshotStore.save(snapshot)
+                try? WidgetSnapshotStore.save(snapshot, for: range)
+                await WidgetCenter.shared.reloadAllTimelines()
+            }
         } catch {
             Logger.ui.error("dashboard: reload error — \(error)")
             summary = nil

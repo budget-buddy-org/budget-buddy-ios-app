@@ -1,6 +1,8 @@
 import BudgetBuddyContracts
 import SwiftUI
 import FactoryKit
+import BudgetBuddyShared
+import BudgetBuddySharedUI
 
 struct CategoriesRootView: View {
     @State private var model = CategoriesFeatureModel()
