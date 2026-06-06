@@ -8,9 +8,16 @@ A SwiftUI multiplatform app (iOS, iPadOS, macOS) for the Budget Buddy personal f
 
 ```
 BudgetBuddy/
+├── Packages/                 # Swift Package Manager modules
+│   ├── BudgetBuddyShared/    # Shared domain logic for main app and widgets
+│   │   ├── DeepLink, TimeRange, WidgetSnapshot, TransactionAmountFormatter
+│   │   └── minimal dependencies (no auth, no contracts)
+│   └── BudgetBuddySharedUI/  # Design system, reusable views, contract-driven validation
+│       ├── TimeRange UI, CurrencyResolver, SchemaValidation, Font+Rows, GlassGroup
+│       └── depends on: BudgetBuddyShared, BudgetBuddyContracts
 ├── BudgetBuddy/              # Main app target
 │   ├── App/                  # Entry point, coordinator, DI container, shell views
-│   ├── Features/             # Screen-level feature modules
+│   ├── Features/             # Screen-level feature modules (planned: extract to packages)
 │   │   ├── Dashboard/        # Monthly summary, category breakdown, recent transactions
 │   │   ├── Transactions/     # Paginated list, add/edit/delete, filters
 │   │   ├── Categories/       # Paginated list, add/edit/delete
@@ -23,8 +30,11 @@ BudgetBuddy/
 │   │   ├── Connectivity/     # NWPathMonitor-based offline detection
 │   │   ├── Preferences/      # UserDefaults-backed user preferences
 │   │   └── Repositories/     # Data access layer over generated contracts
-│   ├── SharedUI/             # Reusable view components
+│   ├── SharedUI/             # App-specific UI components
+│   ├── Shared/               # App-specific shared code
 │   └── Mocks/                # MockData and MockRepositories for previews and tests
+├── WidgetExtension/          # Home screen widgets and Control Center control
+│   └── depends on: BudgetBuddyShared only (no auth, no contracts)
 ├── BudgetBuddyTests/         # Unit tests
 ├── BudgetBuddyUITests/       # UI tests
 ├── Config/                   # Build configuration (xcconfig files)
@@ -95,6 +105,7 @@ Architecture and reference documents live in [`Docs/`](Docs/):
 | `03-migration-plan.md` | Phased build plan (phases 0–4 complete, phase 5 in progress) |
 | `04-screen-mapping.md` | Web-to-native screen and flow mapping |
 | `05-tasks-backlog.md` | Execution checklist with current completion status |
+| `06-packages.md` | Swift Package structure, current packages, and future modularization strategy |
 
 ---
 

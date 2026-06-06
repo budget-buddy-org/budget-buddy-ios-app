@@ -88,6 +88,52 @@ Status legend:
 - [ ] Standardize success and error feedback patterns across feature flows
 - [ ] Complete an accessibility review of primary flows
 
+## Phase 5.1: Modularization (Planned)
+
+Extract feature modules into separate Swift packages for better code organization, independent testing, and potential reuse.
+
+### BudgetBuddyDashboard
+
+- [ ] Create `Packages/BudgetBuddyDashboard/` with Package.swift
+- [ ] Move `Features/Dashboard/` to `Packages/BudgetBuddyDashboard/Sources/`
+- [ ] Update imports to reference package public APIs
+- [ ] Add to main app's package dependencies
+- [ ] Update tests to use injected mock repository
+
+### BudgetBuddyTransactions
+
+- [ ] Create `Packages/BudgetBuddyTransactions/` with Package.swift
+- [ ] Move `Features/Transactions/` to `Packages/BudgetBuddyTransactions/Sources/`
+- [ ] Update imports to reference package public APIs
+- [ ] Add to main app's package dependencies
+- [ ] Update tests to use injected mock repository
+
+### BudgetBuddyCategories
+
+- [ ] Create `Packages/BudgetBuddyCategories/` with Package.swift
+- [ ] Move `Features/Categories/` to `Packages/BudgetBuddyCategories/Sources/`
+- [ ] Update imports to reference package public APIs
+- [ ] Add to main app's package dependencies
+- [ ] Update tests to use injected mock repository
+
+### BudgetBuddyCharts
+
+- [ ] Create `Packages/BudgetBuddyCharts/` with Package.swift
+- [ ] Move `Features/Charts/` to `Packages/BudgetBuddyCharts/Sources/`
+- [ ] Update imports to reference package public APIs
+- [ ] Add to main app's package dependencies
+- [ ] Update tests to use injected mock repository
+
+### BudgetBuddySettings
+
+- [ ] Create `Packages/BudgetBuddySettings/` with Package.swift
+- [ ] Move `Features/Settings/` to `Packages/BudgetBuddySettings/Sources/`
+- [ ] Update imports to reference package public APIs
+- [ ] Add to main app's package dependencies
+- [ ] Update tests to use injected mock repository
+
+---
+
 ## Cross-Cutting And Follow-Up
 
 - [ ] Keep the native implementation aligned with the current contracts as they evolve
@@ -95,3 +141,4 @@ Status legend:
 - [ ] Review web-only behaviors and confirm they are translated or dropped intentionally
 - [ ] Keep documentation synchronized with completed implementation milestones
 - [ ] Keep SharedUI component documentation in AGENTS.md synchronized as new components are added
+- [ ] Keep package documentation in Docs/06-packages.md up-to-date as modularization progresses

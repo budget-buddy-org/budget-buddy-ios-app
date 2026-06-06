@@ -10,14 +10,32 @@ BudgetBuddy is a native SwiftUI app (iPhone, iPad, macOS) that is the native cli
 
 ```
 BudgetBuddy/
+├── Packages/               # Swift Package Manager modules
+│   ├── BudgetBuddyShared/            # Shared domain logic for app and widgets
+│   │   └── Sources/BudgetBuddyShared/
+│   │       ├── DeepLink.swift
+│   │       ├── TimeRange.swift
+│   │       ├── WidgetSnapshot.swift
+│   │       ├── WidgetSnapshotStore.swift
+│   │       └── TransactionAmountFormatter.swift
+│   └── BudgetBuddySharedUI/          # Design system and reusable components
+│       └── Sources/BudgetBuddySharedUI/
+│           ├── TimeRange.swift
+│           ├── TimeRangeMenu.swift
+│           ├── CurrencyResolver.swift
+│           ├── SchemaValidation.swift
+│           ├── ScheduledBadge.swift
+│           ├── Font+Rows.swift
+│           ├── View+AppListStyle.swift
+│           ├── View+GlassEffect.swift
+│           ├── AmountStyle.swift
+│           ├── GlassGroup.swift
+│           └── FeaturePlaceholderView.swift
 ├── BudgetBuddy/            # Main app target
 │   ├── App/                # Entry point, root coordinator, bootstrap wiring
-│   ├── Features/           # One folder per product area
+│   ├── Features/           # One folder per product area (planned: extract to packages)
 │   │   ├── Dashboard/
 │   │   ├── Transactions/
-│   │   │   ├── TransactionDayList.swift
-│   │   │   ├── TransactionSearchView.swift
-│   │   │   └── View+TransactionActions.swift
 │   │   ├── Categories/
 │   │   ├── Charts/
 │   │   └── Settings/
@@ -29,27 +47,21 @@ BudgetBuddy/
 │   │   ├── Preferences/    # PreferencesStore (UserDefaults-backed)
 │   │   ├── Repositories/   # TransactionsRepository, CategoriesRepository, DashboardRepository
 │   │   └── Logging/        # OSLog category extensions
-│   ├── SharedUI/           # Reusable views and components
-│   │   ├── TimeRange.swift
-│   │   ├── TimeRangeMenu.swift
-│   │   ├── CurrencyResolver.swift
-│   │   ├── SchemaValidation.swift
-│   │   ├── SettingsProfileToolbar.swift
-│   │   ├── ScheduledBadge.swift
-│   │   ├── Font+Rows.swift
-│   │   ├── TransactionDayList.swift
-│   │   └── View+TransactionActions.swift
+│   ├── SharedUI/           # App target's own UI components
+│   ├── Shared/             # App target's own shared code
 │   └── Mocks/              # MockData + MockRepositories for previews/tests
 ├── BudgetBuddyTests/
 ├── BudgetBuddyUITests/
 ├── WidgetExtension/        # WidgetKit extension — home-screen widgets + Control Center control
+│                           # depends only on BudgetBuddyShared (no auth, no contracts)
 ├── Config/                 # Build configuration / xcconfig files
 ├── Docs/                   # Architecture and planning documents (read these first)
 │   ├── 01-overview.md
 │   ├── 02-swiftui-architecture.md
 │   ├── 03-migration-plan.md
 │   ├── 04-screen-mapping.md
-│   └── 05-tasks-backlog.md
+│   ├── 05-tasks-backlog.md
+│   └── 06-packages.md      # Package structure and modularization strategy
 └── TestFlight/             # TestFlight release notes
 ```
 
@@ -126,19 +138,27 @@ Repositories are the only entry point into the API from feature code. They own:
 
 ---
 
-## SharedUI Components
+## Swift Packages
 
-The following reusable components live in `SharedUI/`:
+### BudgetBuddyShared
+- **Purpose**: Shared domain logic used by both main app and `WidgetExtension`
+- **Contents**: `DeepLink`, `TimeRange`, `WidgetSnapshot`, `WidgetSnapshotStore`, `TransactionAmountFormatter`
+- **Dependencies**: None (intentionally minimal)
+- **Why**: `WidgetExtension` cannot link the main app, auth services, or contracts. All widget data passes through `WidgetSnapshotStore` (App Group JSON).
 
-- **`TimeRange`** — enum (thisMonth, lastMonth, threeMonths, sixMonths, year, all) with `interval(now:calendar:)`. Shared by Dashboard and Charts for date filtering.
-- **`TimeRangeMenu`** — picker UI component for selecting a TimeRange.
-- **`CurrencyResolver`** — determines the dominant/primary currency from transactions; used by Charts and category budget display.
-- **`SchemaValidation`** — validates user input against OpenAPI contract rules (`StringRule`, `NumericRule`). Never duplicates limits — rules come from `TransactionWrite.amountRule`, `CategoryWrite.nameRule`, etc. from the contracts package.
-- **`SettingsProfileToolbar`** — `profileToolbarItems(action:)` free function + `settingsSheet()` View modifier for consistent settings access.
-- **`ScheduledBadge`** — component badge for marking scheduled items.
-- **`Font+Rows`** — row typography helpers.
-- **`TransactionDayList`** — groups transactions by day; used by Transactions list and search. Handles the case where deleting the last transaction in a day removes the day header.
-- **`View+TransactionActions`** — shared modifier for tap-to-edit and delete on transaction rows.
+### BudgetBuddySharedUI
+- **Purpose**: Reusable SwiftUI components, design tokens, and contract-driven validation
+- **Contents**: View modifiers, typography, components, input validation, currency formatting
+- **Dependencies**: `BudgetBuddyShared`, `BudgetBuddyContracts`
+- **Components**:
+  - **`TimeRange` & `TimeRangeMenu`** — date range selection; shared by Dashboard and Charts
+  - **`CurrencyResolver`** — determines dominant currency from transactions
+  - **`SchemaValidation`** — contract-driven validation (never hardcoded); rules from `TransactionWrite`, `CategoryWrite`, etc.
+  - **`SettingsProfileToolbar`** — consistent settings access across screens
+  - **`ScheduledBadge`** — visual indicator for scheduled items
+  - **`Font+Rows`** — row typography system
+  - **`View+AppListStyle`, `View+GlassEffect`** — reusable view modifiers
+  - **`AmountStyle`, `GlassGroup`, `FeaturePlaceholderView`** — design system components
 
 ---
 
@@ -166,6 +186,38 @@ Open tasks (from `Docs/05-tasks-backlog.md`):
 
 ---
 
+## Future Modularization Plan (Phase 5.1+)
+
+### Feature Packages (Planned)
+
+**Objective:** Extract each feature (Dashboard, Transactions, Categories, Charts, Settings) into a separate Swift package for:
+- Clear module boundaries and ownership
+- Independent feature testing with injected mocks
+- Easier code review (feature changes isolated to feature packages)
+- Potential reuse in other Budget Buddy clients or platforms
+
+**Target extractions:**
+- `BudgetBuddyDashboard` — dashboard screen, summary aggregation, drill-down navigation
+- `BudgetBuddyTransactions` — list, filters, add/edit/delete, search
+- `BudgetBuddyCategories` — list, add/edit/delete, category picker
+- `BudgetBuddyCharts` — all chart types (category breakdown, income vs. expense, daily spending, net balance trend)
+- `BudgetBuddySettings` — preference UI and sign-out
+
+**Extraction constraints:**
+- Feature packages depend on `BudgetBuddySharedUI`, `BudgetBuddyContracts`, and contract-generated repositories
+- Feature packages should NOT directly use `Container.shared` (FactoryKit) — accept injected dependencies or define local factories
+- Repositories remain in shared Infrastructure (unless they become feature-specific)
+- Extraction happens incrementally (one feature at a time, not all at once)
+
+**What stays in main app:**
+- `Infrastructure/` — shared Auth, API, Config, Connectivity, Repositories
+- `App/` — bootstrap and root coordinator
+- `Mocks/` — shared test data and mock repositories
+
+See [`Docs/06-packages.md`](Docs/06-packages.md) for detailed package strategy and roadmap.
+
+---
+
 ## Key Invariants — Do Not Break
 
 1. **Minor units**: transaction amounts are always stored and sent as integers (cents, pence, etc.). Display helpers must divide; write helpers must multiply.
@@ -176,6 +228,7 @@ Open tasks (from `Docs/05-tasks-backlog.md`):
 6. **Auth actor isolation** — `OIDCAuthCoordinator` is an `actor`; never store a mutable copy of its internal state outside the actor.
 7. **Schema-driven validation** — User input must be validated against contract-generated rules via `SchemaValidation`. Never hardcode limits; they come from the contracts package.
 8. **Widget extension isolation** — `WidgetExtension` must not link `BudgetBuddyContracts`, access `Container.shared` (FactoryKit), or touch Keychain / auth. All data passes through `WidgetSnapshotStore` (App Group JSON). Amounts are `Int64` minor units; format via `TransactionAmountFormatter` only at display time.
+9. **No package circular dependencies** — packages must form a DAG (directed acyclic graph); no package can depend on a package that depends on it.
 
 ---
 
@@ -246,3 +299,4 @@ Prefix every commit with one or more brackets indicating the component (and opti
 | `Docs/03-migration-plan.md` | Phase-by-phase plan and guiding decisions |
 | `Docs/04-screen-mapping.md` | Web → native screen translation |
 | `Docs/05-tasks-backlog.md` | Execution checklist; update when tasks complete |
+| `Docs/06-packages.md` | Current package structure and future modularization strategy |
