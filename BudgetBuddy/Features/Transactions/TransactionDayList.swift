@@ -45,6 +45,11 @@ struct TransactionDayList<Header: View>: View {
                 } header: {
                     dayHeader(day)
                 }
+                // Pin an explicit identity to each section. Without it, `List` diffs these
+                // `ForEach`-generated sections positionally and can leave a stale (ghost)
+                // header — the old date + net total — behind after a delete removes a day or
+                // changes a day's running total. See issue #73.
+                .id(day.id)
             }
 
             if model.isLoadingMore {
