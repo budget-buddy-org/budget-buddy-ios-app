@@ -1,3 +1,5 @@
+import BudgetBuddyShared
+import BudgetBuddySharedUI
 import SwiftUI
 import BudgetBuddyContracts
 import FactoryKit
@@ -5,6 +7,7 @@ import FactoryKit
 struct DashboardRootView: View {
     @State private var model = DashboardFeatureModel()
     @Environment(RootCoordinator.self) private var coordinator
+    @AppStorage("dashboard.selectedRange") private var savedRangeRaw: String = TimeRange.thisMonth.rawValue
 #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 #endif
@@ -46,6 +49,19 @@ struct DashboardRootView: View {
                                 Button("Done") { showCharts = false }
                             }
                         }
+                }
+            }
+            .task {
+                if let range = TimeRange(rawValue: savedRangeRaw) {
+                    model.selectedRange = range
+                }
+            }
+            .onChange(of: model.selectedRange) { _, newValue in
+                savedRangeRaw = newValue.rawValue
+            }
+            .task(id: coordinator.pendingDashboardRange) {
+                if let range = coordinator.consumePendingDashboardRange() {
+                    model.selectedRange = range
                 }
             }
             .task(id: model.selectedRange) {

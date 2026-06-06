@@ -1,9 +1,11 @@
+import BudgetBuddySharedUI
 import SwiftUI
 import Charts
 import BudgetBuddyContracts
 
 struct ChartsRootView: View {
     @State private var model = ChartsFeatureModel()
+    @AppStorage("charts.selectedRange") private var savedRangeRaw: String = TimeRange.thisMonth.rawValue
 
     var body: some View {
         @Bindable var model = model
@@ -15,7 +17,16 @@ struct ChartsRootView: View {
                         .accessibilityIdentifier(AID.Charts.rangeMenuButton)
                 }
             }
-            .task { await model.loadIfNeeded() }
+            .task {
+                if let range = TimeRange(rawValue: savedRangeRaw), range != model.selectedRange {
+                    model.selectedRange = range
+                } else {
+                    await model.loadIfNeeded()
+                }
+            }
+            .onChange(of: model.selectedRange) { _, newValue in
+                savedRangeRaw = newValue.rawValue
+            }
 #if os(macOS)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 #endif

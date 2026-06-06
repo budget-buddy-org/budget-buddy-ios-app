@@ -6,7 +6,8 @@ The app entry point and top-level coordination layer.
 
 | File | Purpose |
 |------|---------|
-| `BudgetBuddyApp.swift` | `@main` entry point; creates `RootCoordinator` and starts the app |
+| `BudgetBuddyApp.swift` | `@main` entry point; starts the app |
+| `DeepLink.swift` | Typed enum for all inbound URL deep links; see **Deep Linking** below |
 | `AppBootstrapper.swift` | Runs async startup work: loads config, configures OIDC, restores session |
 | `AppContainer.swift` | FactoryKit `Container` extension — registers all singletons (auth, API client, repositories, preferences, connectivity) |
 | `AppDependencies.swift` | Value type carrying the result of a successful bootstrap (config, initial auth state) |
@@ -34,6 +35,44 @@ BudgetBuddyApp
 ## Cross-feature navigation
 
 `RootCoordinator.showTransactions(with:)` stores a `TransactionsFeatureModel.Filters` value and switches `selectedSection` to `.transactions`. `TransactionsRootView` calls `coordinator.consumePendingTransactionsFilters()` on appear to pick up pre-applied filters (used by the dashboard drill-down).
+
+## Deep Linking
+
+All inbound URLs are routed through the `DeepLink` enum ([`DeepLink.swift`](DeepLink.swift)), which is the single source of truth for the `budgetbuddy://` scheme.
+
+### URL format
+
+```
+budgetbuddy://<host>
+```
+
+| Case | URL | Action |
+|------|-----|--------|
+| `.dashboard` | `budgetbuddy://dashboard` | Switch to Dashboard tab |
+| `.transactions` | `budgetbuddy://transactions` | Switch to Transactions tab |
+| `.addTransaction` | `budgetbuddy://add-transaction` | Switch to Transactions tab and open the Add Transaction sheet |
+
+The OIDC auth callback (`budgetbuddy://auth/callback`) is handled separately by `ASWebAuthenticationSession` before `.onOpenURL` fires, so `DeepLink(url:)` returning `nil` for host `auth` causes no collision.
+
+### Handling
+
+`RootView` catches inbound URLs via `.onOpenURL` and delegates to `RootCoordinator.handle(_:)`:
+
+```swift
+.onOpenURL { url in
+    guard let link = DeepLink(url: url) else { return }
+    coordinator.handle(link)
+}
+```
+
+`RootCoordinator.handle(_:)` updates `selectedSection` immediately. For `.addTransaction` it also sets `pendingAddTransaction = true`. `TransactionsRootView` consumes this flag on appear via `coordinator.consumePendingAddTransaction()` — the same consume-once pattern used by `consumePendingTransactionsFilters()`.
+
+### Adding a new deep link destination
+
+1. Add a case to `DeepLink` with its host string.
+2. Handle the new case in `RootCoordinator.handle(_:)`.
+3. Reset any pending state in `RootCoordinator.resetSignedInState()`.
+4. If the destination is a widget tap target, update `widgetURL(...)` or `Link(destination:)` in the relevant widget view.
 
 ## Local native config
 

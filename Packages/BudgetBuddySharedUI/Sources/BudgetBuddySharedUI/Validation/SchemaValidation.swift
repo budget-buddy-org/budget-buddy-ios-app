@@ -6,9 +6,9 @@ import Foundation
 /// run through the generated `Validator` and the model `*Rule` constants
 /// (`TransactionWrite.amountRule`, `CategoryWrite.nameRule`, …). Only the
 /// user-facing copy lives here, so limits never drift from the contract.
-enum SchemaValidation {
+public enum SchemaValidation {
     /// Returns a human-readable error for `value` against a string `rule`, or `nil` when valid.
-    static func error(for value: String, against rule: StringRule, label: String) -> String? {
+    public static func error(for value: String, against rule: StringRule, label: String) -> String? {
         do {
             _ = try Validator.validate(value, against: rule)
             return nil
@@ -29,7 +29,7 @@ enum SchemaValidation {
 
     /// Returns a human-readable error for `value` against an `Int64` `rule`, or `nil` when valid.
     /// `format` renders bound values for the message (e.g. minor units → `"0.01"`).
-    static func error(
+    public static func error(
         for value: Int64,
         against rule: NumericRule<Int64>,
         label: String,

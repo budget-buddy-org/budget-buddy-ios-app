@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "skills": {
+    "widgetkit": {
+      "source": "dpearson2699/swift-ios-skills",
+      "ref": "main",
+      "sourceType": "github",
+      "skillPath": "skills/widgetkit/SKILL.md",
+      "computedHash": "bb71a5a7185f556430f13e693cbc0a684bc179cb38b6ae63173fd511ecfbbd88"
+    }
+  }
+}

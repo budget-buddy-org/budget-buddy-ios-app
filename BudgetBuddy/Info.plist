@@ -6,6 +6,19 @@
 	<string>$(API_BASE_URL)</string>
 	<key>CALLBACK_SCHEME</key>
 	<string>$(CALLBACK_SCHEME)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>group.org.BudgetBuddy.shared</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>budgetbuddy</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

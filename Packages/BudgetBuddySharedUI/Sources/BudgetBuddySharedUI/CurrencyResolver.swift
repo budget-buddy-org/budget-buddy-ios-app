@@ -8,18 +8,18 @@ import Foundation
 /// the user's *primary* currency: the one most of their transactions use. This
 /// is the same rule the Dashboard and Charts apply, so every screen agrees on a
 /// single display currency instead of, say, falling back to the device locale.
-enum CurrencyResolver {
+public enum CurrencyResolver {
 
     /// Currency to use when no transaction currency can be inferred (e.g. a brand
     /// new account with no transactions). Matches the default a freshly created
     /// transaction would adopt — the user's locale currency.
-    static var fallback: String {
+    public static var fallback: String {
         Locale.current.currency?.identifier ?? "USD"
     }
 
     /// The most frequently used currency among the given transactions, or `nil`
     /// when the collection is empty.
-    static func dominant(in transactions: [Transaction]) -> String? {
+    public static func dominant(in transactions: [Transaction]) -> String? {
         var counts: [String: Int] = [:]
         for transaction in transactions {
             counts[transaction.currency, default: 0] += 1
@@ -29,7 +29,7 @@ enum CurrencyResolver {
 
     /// The dominant transaction currency, falling back to ``fallback`` when there
     /// are no transactions to infer from.
-    static func primary(from transactions: [Transaction]) -> String {
+    public static func primary(from transactions: [Transaction]) -> String {
         dominant(in: transactions) ?? fallback
     }
 }

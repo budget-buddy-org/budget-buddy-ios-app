@@ -3,6 +3,7 @@ import FactoryKit
 import Foundation
 import Observation
 import OSLog
+import BudgetBuddySharedUI
 
 @MainActor
 @Observable

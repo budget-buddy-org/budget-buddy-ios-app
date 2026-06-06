@@ -1,4 +1,5 @@
 import BudgetBuddyContracts
+import BudgetBuddySharedUI
 import Foundation
 import Testing
 @testable import BudgetBuddy

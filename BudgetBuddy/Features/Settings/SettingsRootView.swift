@@ -1,3 +1,4 @@
+import BudgetBuddySharedUI
 import FactoryKit
 import SwiftUI
 

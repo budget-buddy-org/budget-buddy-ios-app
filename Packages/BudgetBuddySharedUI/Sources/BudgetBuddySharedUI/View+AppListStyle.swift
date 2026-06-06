@@ -1,6 +1,6 @@
 import SwiftUI
 
-extension View {
+public extension View {
     /// The app's standard list styling for content screens.
     ///
     /// Uses `.insetGrouped` on iOS/iPadOS for rounded, grouped-card sections that

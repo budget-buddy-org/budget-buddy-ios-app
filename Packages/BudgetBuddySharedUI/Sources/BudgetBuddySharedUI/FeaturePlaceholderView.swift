@@ -1,11 +1,11 @@
 import SwiftUI
 
-struct FeaturePlaceholderView<Actions: View>: View {
-    let title: String
-    let message: String
-    @ViewBuilder let actions: Actions
+public struct FeaturePlaceholderView<Actions: View>: View {
+    public let title: String
+    public let message: String
+    @ViewBuilder public let actions: Actions
 
-    init(
+    public init(
         title: String,
         message: String,
         @ViewBuilder actions: () -> Actions = { EmptyView() }
@@ -15,7 +15,7 @@ struct FeaturePlaceholderView<Actions: View>: View {
         self.actions = actions()
     }
 
-    var body: some View {
+    public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 Text(title)
