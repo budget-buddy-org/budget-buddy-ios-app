@@ -79,7 +79,7 @@ private struct ShakeEffect: GeometryEffect {
         set { offset = newValue }
     }
 
-    func effectValue(size: CGSize) -> ProjectionTransform {
+    func effectValue(size _: CGSize) -> ProjectionTransform {
         let translation = 10 * sin(offset * .pi * 3)
         return ProjectionTransform(CGAffineTransform(translationX: translation, y: 0))
     }

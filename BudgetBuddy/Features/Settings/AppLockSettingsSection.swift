@@ -64,7 +64,7 @@ struct AppLockSettingsSection: View {
             Button("Disable", role: .destructive) {
                 try? coordinator.disablePIN()
             }
-            Button("Cancel", role: .cancel) {}
+            Button("Cancel", role: .cancel) { /* dismisses dialog */ }
         } message: {
             Text("Your PIN will be removed. You can re-enable it at any time.")
         }

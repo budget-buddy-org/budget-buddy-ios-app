@@ -246,8 +246,8 @@ struct AppLockCoordinatorTests {
 
 final class StubPINStore: PINStore, @unchecked Sendable {
     private var storedPIN: String?
-    private var _failedAttempts: Int = 0
-    private var _lockedUntil: Date?
+    private var storedFailedAttempts: Int = 0
+    private var storedLockedUntil: Date?
     private let maxAttempts: Int
 
     init(maxAttempts: Int = 3) {
@@ -255,8 +255,8 @@ final class StubPINStore: PINStore, @unchecked Sendable {
     }
 
     var hasPIN: Bool { storedPIN != nil }
-    var lockedUntil: Date? { _lockedUntil.flatMap { $0 > Date() ? $0 : nil } }
-    var failedAttempts: Int { _failedAttempts }
+    var lockedUntil: Date? { storedLockedUntil.flatMap { $0 > Date() ? $0 : nil } }
+    var failedAttempts: Int { storedFailedAttempts }
 
     func setPIN(_ pin: String) throws {
         storedPIN = pin
@@ -272,9 +272,9 @@ final class StubPINStore: PINStore, @unchecked Sendable {
             resetLockout()
             return true
         }
-        _failedAttempts += 1
-        if _failedAttempts >= maxAttempts {
-            _lockedUntil = Date().addingTimeInterval(5 * 60)
+        storedFailedAttempts += 1
+        if storedFailedAttempts >= maxAttempts {
+            storedLockedUntil = Date().addingTimeInterval(5 * 60)
         }
         return false
     }
@@ -285,15 +285,15 @@ final class StubPINStore: PINStore, @unchecked Sendable {
     }
 
     func resetLockout() {
-        _failedAttempts = 0
-        _lockedUntil = nil
+        storedFailedAttempts = 0
+        storedLockedUntil = nil
     }
 }
 
 struct StubBiometricService: BiometricService {
     var biometricType: BiometricType { .none }
     var canEvaluate: Bool { false }
-    func authenticate(reason: String) async throws { throw BiometricError.notAvailable }
+    func authenticate(reason _: String) async throws { throw BiometricError.notAvailable }
 }
 
 final class StubAppLockPreferences: AppLockPreferences, @unchecked Sendable {

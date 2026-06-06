@@ -56,9 +56,6 @@ struct SettingsRootView: View {
                     applyButtonTitle: "Apply and Sign Out",
                     applyDescription: "Switch the API and OIDC issuer at runtime. Saving changes signs out the current session immediately."
                 )
-            }
-
-            if coordinator.sessionState != .demo {
                 AppLockSettingsSection()
             }
 
