@@ -7,6 +7,7 @@ import FactoryKit
 struct DashboardRootView: View {
     @State private var model = DashboardFeatureModel()
     @Environment(RootCoordinator.self) private var coordinator
+    @AppStorage("dashboard.selectedRange") private var savedRangeRaw: String = TimeRange.thisMonth.rawValue
 #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 #endif
@@ -49,6 +50,14 @@ struct DashboardRootView: View {
                             }
                         }
                 }
+            }
+            .task {
+                if let range = TimeRange(rawValue: savedRangeRaw) {
+                    model.selectedRange = range
+                }
+            }
+            .onChange(of: model.selectedRange) { _, newValue in
+                savedRangeRaw = newValue.rawValue
             }
             .task(id: coordinator.pendingDashboardRange) {
                 if let range = coordinator.consumePendingDashboardRange() {
