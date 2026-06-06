@@ -68,7 +68,11 @@ struct CategoryEditorView: View {
                         }
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(model.isSaving || !model.canSaveCategory || budgetValidationMessage != nil)
+                    // `budgetValidationMessage` is load-bearing alongside `canSaveCategory`:
+                    // non-numeric budget text parses to a nil `monthlyBudget`, which produces
+                    // no `budgetValidationError`, so `canSaveCategory` alone would let invalid
+                    // input through. The local check guards that parse-failure case.
+                    .disabled(model.isSaving || !model.canSaveCategory || budgetValidationMessage != nil || !model.hasEditorChanges)
                     .accessibilityIdentifier(AID.CategoryEditor.saveButton)
                 }
             }

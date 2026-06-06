@@ -11,9 +11,12 @@ enum AID {
     enum Transactions {
         static let addButton = "transactions.addButton"
         static let filtersButton = "transactions.filtersButton"
-        static let filterSummaryLabel = "transactions.filterSummaryLabel"
+        static let filterChip = "transactions.filterChip"
+        static let clearFiltersButton = "transactions.clearFiltersButton"
+        static let filtersResetButton = "transactions.filtersSheet.resetButton"
         static let filtersSheetEndDateToggle = "transactions.filtersSheet.endDate.toggle"
         static let transactionRow = "transactions.transactionRow"
+        static let searchField = "transactions.searchField"
     }
 
     enum TransactionEditor {

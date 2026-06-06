@@ -73,4 +73,24 @@ final class TransactionEditorUITests: UITestCase {
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(waitFor(app.navigationBars["Transactions"]), "Cancelling should dismiss the editor")
     }
+
+    func test_editTransaction_saveDisabledUntilChanged() {
+        navigateToTransactions()
+
+        // Open the editor for an existing transaction by tapping its row.
+        let transactionText = app.staticTexts["Weekly groceries"].firstMatch
+        XCTAssertTrue(waitFor(transactionText, timeout: 10))
+        transactionText.tap()
+        XCTAssertTrue(waitFor(app.navigationBars["Edit Transaction"]))
+
+        let saveButton = app.buttons.matching(identifier: "transactionEditor.saveButton").firstMatch
+        XCTAssertTrue(waitFor(saveButton))
+        XCTAssertFalse(saveButton.isEnabled, "Save should be disabled when nothing has changed")
+
+        // Toggle the type — an unambiguous, still-valid change that flips the draft.
+        let typePicker = app.segmentedControls.matching(identifier: "transactionEditor.typePicker").firstMatch
+        XCTAssertTrue(waitFor(typePicker))
+        typePicker.buttons["Income"].tap()
+        XCTAssertTrue(saveButton.isEnabled, "Save should enable once the draft differs")
+    }
 }

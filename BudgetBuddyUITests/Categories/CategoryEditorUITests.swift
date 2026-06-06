@@ -53,6 +53,27 @@ final class CategoryEditorUITests: UITestCase {
         XCTAssertTrue(waitFor(app.navigationBars["Categories"]), "Editor should dismiss after saving")
     }
 
+    func test_editCategory_saveDisabledUntilChanged() {
+        navigateToCategories()
+
+        // Open the editor for an existing category by tapping its row.
+        let groceriesText = app.staticTexts["Groceries"].firstMatch
+        XCTAssertTrue(waitFor(groceriesText, timeout: 10))
+        groceriesText.tap()
+        XCTAssertTrue(waitFor(app.navigationBars["Edit Category"]))
+
+        let saveButton = app.buttons.matching(identifier: "categoryEditor.saveButton").firstMatch
+        XCTAssertTrue(waitFor(saveButton))
+        XCTAssertFalse(saveButton.isEnabled, "Save should be disabled when nothing has changed")
+
+        // Make a change — Save becomes enabled.
+        let nameField = app.textFields.matching(identifier: "categoryEditor.nameField").firstMatch
+        XCTAssertTrue(waitFor(nameField))
+        nameField.tap()
+        nameField.typeText(" Updated")
+        XCTAssertTrue(saveButton.isEnabled, "Save should enable once the draft differs")
+    }
+
     func test_cancel_dismissesEditor() {
         navigateToCategories()
         openEditor()

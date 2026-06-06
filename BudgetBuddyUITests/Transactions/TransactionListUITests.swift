@@ -16,6 +16,20 @@ final class TransactionListUITests: UITestCase {
         )
     }
 
+    func test_tapTransactionRow_opensEditor() {
+        navigateToTransactions()
+
+        // Tapping anywhere on the row (not just the swipe action) should open the editor.
+        let transactionText = app.staticTexts["Weekly groceries"].firstMatch
+        XCTAssertTrue(waitFor(transactionText, timeout: 10), "Transactions list should show mock data")
+        transactionText.tap()
+
+        XCTAssertTrue(
+            waitFor(app.navigationBars["Edit Transaction"]),
+            "Tapping a transaction row should open its editor"
+        )
+    }
+
     func test_deleteTransaction() {
         navigateToTransactions()
 
@@ -34,15 +48,4 @@ final class TransactionListUITests: UITestCase {
         confirmDelete.tap()
     }
 
-    func test_searchTransactions() {
-        navigateToTransactions()
-
-        let search = app.searchFields.firstMatch
-        XCTAssertTrue(waitFor(search))
-        search.tap()
-        search.typeText("a")
-
-        // After typing, results or empty state should appear.
-        _ = waitFor(app.staticTexts["Weekly groceries"], timeout: 3)
-    }
 }

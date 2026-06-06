@@ -16,6 +16,20 @@ final class CategoryListUITests: UITestCase {
         )
     }
 
+    func test_tapCategoryRow_opensEditor() {
+        navigateToCategories()
+
+        // Tapping anywhere on the row (not just the swipe action) should open the editor.
+        let groceriesText = app.staticTexts["Groceries"].firstMatch
+        XCTAssertTrue(waitFor(groceriesText, timeout: 10), "Categories list should show mock data")
+        groceriesText.tap()
+
+        XCTAssertTrue(
+            waitFor(app.navigationBars["Edit Category"]),
+            "Tapping a category row should open its editor"
+        )
+    }
+
     func test_deleteCategory() {
         navigateToCategories()
 

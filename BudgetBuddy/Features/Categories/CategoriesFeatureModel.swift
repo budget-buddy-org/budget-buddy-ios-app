@@ -56,12 +56,15 @@ final class CategoriesFeatureModel {
     private(set) var presentedSheet: Sheet?
     private(set) var deleteConfirmationID: UUID?
     private(set) var editorMode: EditorMode = .create
-    struct CategoryDraft {
+    struct CategoryDraft: Equatable {
         var name: String = ""
         var monthlyBudget: Int64?
     }
 
     var editorDraft: CategoryDraft = CategoryDraft()
+    /// Snapshot of the draft as the editor was opened, used to detect unsaved edits
+    /// (see `hasEditorChanges`). Captured in `presentCreate`/`presentEdit`.
+    private(set) var originalEditorDraft: CategoryDraft = CategoryDraft()
 
     init(
         repository: CategoriesRepository? = nil,
@@ -99,6 +102,10 @@ final class CategoriesFeatureModel {
 
     /// Whether the editor draft satisfies the schema rules and can be submitted.
     var canSaveCategory: Bool { categoryValidationError == nil }
+
+    /// Whether the draft differs from the values the editor opened with. Drives the Save
+    /// button so an unchanged category can't be re-submitted.
+    var hasEditorChanges: Bool { editorDraft != originalEditorDraft }
 
     func loadIfNeeded() async {
         guard viewState == .idle else {
@@ -155,6 +162,7 @@ final class CategoriesFeatureModel {
     func presentCreate() {
         editorMode = .create
         editorDraft = CategoryDraft()
+        originalEditorDraft = editorDraft
         editorErrorMessage = nil
         presentedSheet = .editor(.create)
     }
@@ -167,6 +175,7 @@ final class CategoriesFeatureModel {
         do {
             let category = try await repository.get(categoryId: categoryId)
             editorDraft = CategoryDraft(name: category.name, monthlyBudget: category.monthlyBudget)
+            originalEditorDraft = editorDraft
             presentedSheet = .editor(.edit(categoryId))
         } catch {
             viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))

@@ -16,6 +16,10 @@ struct AppSectionView: View {
             ChartsRootView()
         case .settings:
             SettingsRootView()
+        case .search:
+            // Search is normally hosted directly by the bottom search tab; this keeps the
+            // section router total in case it is ever routed through here.
+            TransactionSearchView()
         }
     }
 }

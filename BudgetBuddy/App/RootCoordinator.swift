@@ -27,6 +27,9 @@ final class RootCoordinator {
         case categories
         case charts
         case settings
+        /// The dedicated transaction-search tab (iPhone). Rendered as a separated search
+        /// pill via `Tab(role: .search)`; not a sidebar/primary destination.
+        case search
 
         var id: String { rawValue }
 
@@ -42,6 +45,8 @@ final class RootCoordinator {
                 "Charts"
             case .settings:
                 "Settings"
+            case .search:
+                "Search"
             }
         }
 
@@ -57,17 +62,20 @@ final class RootCoordinator {
                 "chart.bar.xaxis"
             case .settings:
                 "gearshape"
+            case .search:
+                "magnifyingglass"
             }
         }
 
         /// Primary destinations shown in the iPhone tab bar. Charts is reached from a
-        /// button on the Dashboard, and Settings from the profile button in the nav bar,
-        /// so neither appears as a tab.
-        static var primary: [AppSection] { allCases.filter { $0 != .charts && $0 != .settings } }
+        /// button on the Dashboard, Settings from the profile button in the nav bar, and
+        /// Search is added separately as a `Tab(role: .search)`, so none appear here.
+        static var primary: [AppSection] { allCases.filter { $0 != .charts && $0 != .settings && $0 != .search } }
 
         /// Sections listed in the iPad/macOS sidebar. Settings is reached from the
-        /// nav-bar profile button instead of a sidebar row.
-        static var sidebar: [AppSection] { allCases.filter { $0 != .settings } }
+        /// nav-bar profile button, and Search is inline on the Transactions screen, so
+        /// neither appears as a sidebar row.
+        static var sidebar: [AppSection] { allCases.filter { $0 != .settings && $0 != .search } }
     }
 
     private let bootstrapper: any AppBootstrapping

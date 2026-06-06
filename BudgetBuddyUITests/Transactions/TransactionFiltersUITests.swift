@@ -19,18 +19,9 @@ final class TransactionFiltersUITests: UITestCase {
         openFilters()
     }
 
-    func test_activeFilter_showsSummaryLabel() {
-        navigateToTransactions()
-        openFilters()
-
-        // Toggle the End Date switch (boundBy: 1). Using End Date instead of Start Date is key:
-        // • Start Date = .now filters OUT all past mock transactions → empty list → headerSection
-        //   (which contains the filter summary Label) is only rendered in the non-empty List
-        //   branch of transactionsContent, so the label never appears.
-        // • End Date = .now keeps ALL past mock transactions (they all satisfy date ≤ now) →
-        //   list stays populated → headerSection renders with the "Date range" summary.
-        // Using element(boundBy:) avoids relying on the cell label text, which some iOS versions
-        // suffix with the switch state ("…, off").
+    /// Enables the End Date filter and applies it. End Date = .now (rather than Start Date)
+    /// keeps ALL past mock transactions, so the list stays populated and the chip row renders.
+    private func applyDateRangeFilter() {
         let endDateSwitch = app.switches["transactions.filtersSheet.endDate.toggle"].switches["0"]
         if endDateSwitch.waitForExistence(timeout: 3) {
             endDateSwitch.tap()
@@ -39,13 +30,33 @@ final class TransactionFiltersUITests: UITestCase {
         let applyButton = app.buttons["Apply"].firstMatch
         XCTAssertTrue(waitFor(applyButton))
         applyButton.tap()
+    }
 
-        // The active-filter summary label shows text like "Date range" when a date filter is set.
-        // Match against the displayed text content rather than the accessibility identifier,
-        // since the Label element type can vary depending on SwiftUI's accessibility layout.
-        let summaryText = app.staticTexts.matching(
+    func test_activeFilter_showsRemovableChip() {
+        navigateToTransactions()
+        openFilters()
+        applyDateRangeFilter()
+
+        // The active filter now renders as a removable chip showing "Date range".
+        let chip = app.staticTexts.matching(
             NSPredicate(format: "label CONTAINS[c] 'date range'")
         ).firstMatch
-        XCTAssertTrue(waitFor(summaryText), "Active date filter should show 'Date range' in the filter summary")
+        XCTAssertTrue(waitFor(chip), "Active date filter should appear as a 'Date range' chip")
+    }
+
+    func test_clearAll_removesActiveFilters() {
+        navigateToTransactions()
+        openFilters()
+        applyDateRangeFilter()
+
+        let clearAll = app.buttons["transactions.clearFiltersButton"].firstMatch
+        XCTAssertTrue(waitFor(clearAll), "Clear All should be available while a filter is active")
+        clearAll.tap()
+
+        // After clearing, the chip row disappears.
+        let chip = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS[c] 'date range'")
+        ).firstMatch
+        XCTAssertFalse(chip.waitForExistence(timeout: 2), "Clearing all filters should remove the chips")
     }
 }

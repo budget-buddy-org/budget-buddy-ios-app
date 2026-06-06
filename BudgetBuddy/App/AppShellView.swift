@@ -55,6 +55,19 @@ struct AppShellView: View {
                     Label(section.title, systemImage: section.systemImage)
                 }
             }
+
+            // Dedicated, separated search pill that morphs into a full-screen transaction
+            // search field (iOS 26 `Tab(role: .search)`). Shown only in the Transactions
+            // context: while the Transactions tab is selected, or while the search surface
+            // derived from it is active. Closing search routes back to the Transactions
+            // list (see `TransactionSearchView`).
+            if coordinator.selectedSection == .transactions || coordinator.selectedSection == .search {
+                Tab(value: RootCoordinator.AppSection.search, role: .search) {
+                    NavigationStack {
+                        TransactionSearchView()
+                    }
+                }
+            }
         }
     }
 #endif
