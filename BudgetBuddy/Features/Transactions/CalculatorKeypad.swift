@@ -14,7 +14,9 @@ struct AmountHeaderView: View {
     let isActive: Bool
 
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var fontSize: CGFloat = 52
+    @State private var caretVisible = false
 
     var body: some View {
         let display = expression.display(locale: locale)
@@ -26,7 +28,19 @@ struct AmountHeaderView: View {
                 .lineLimit(1)
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.4)
-            caret.opacity(isActive ? 0.9 : 0)
+            caret
+                .opacity(isActive && caretVisible ? 1 : 0)
+                .animation(
+                    reduceMotion ? nil : .easeInOut(duration: 0.5).repeatForever(autoreverses: true),
+                    value: caretVisible
+                )
+                .task(id: isActive) {
+                    // Solid the moment focus arrives, then kick off the perpetual blink.
+                    // Honors Reduce Motion by leaving the caret steady.
+                    caretVisible = isActive
+                    guard isActive, !reduceMotion else { return }
+                    caretVisible = false
+                }
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
@@ -40,10 +54,9 @@ struct AmountHeaderView: View {
             .foregroundStyle(display.isPlaceholder ? AnyShapeStyle(.tertiary) : AnyShapeStyle(amountColor))
         let combined: Text
         if let expression = display.expression {
-            // Dimmed "a+b" then emphasized "=<symbol><result>".
-            combined = Text(verbatim: expression).foregroundStyle(.secondary)
-                + Text(verbatim: "=").foregroundStyle(.secondary)
-                + amount
+            // Dimmed "a+b=" then emphasized "<symbol><result>".
+            let prefix = Text(verbatim: "\(expression)=").foregroundStyle(.secondary)
+            combined = Text("\(prefix)\(amount)")
         } else {
             combined = amount
         }
@@ -53,7 +66,7 @@ struct AmountHeaderView: View {
     private var caret: some View {
         Capsule()
             .fill(.tint)
-            .frame(width: 3, height: fontSize * 0.9)
+            .frame(width: 2, height: fontSize * 0.7)
             .accessibilityHidden(true)
     }
 
