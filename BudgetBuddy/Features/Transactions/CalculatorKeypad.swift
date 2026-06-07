@@ -24,6 +24,7 @@ struct AmountHeaderView: View {
             caret.hidden()
             label(for: display)
                 .lineLimit(1)
+                .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.4)
             caret.opacity(isActive ? 0.9 : 0)
         }
