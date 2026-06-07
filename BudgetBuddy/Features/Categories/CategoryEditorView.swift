@@ -52,11 +52,9 @@ struct CategoryEditorView: View {
             .formStyle(.grouped)
 #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        model.dismissSheet()
-                        dismiss()
-                    }
+                cancelToolbarItem {
+                    model.dismissSheet()
+                    dismiss()
                 }
 
                 ToolbarItem(placement: .confirmationAction) {

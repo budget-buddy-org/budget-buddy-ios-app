@@ -72,9 +72,7 @@ struct CurrencyList: View {
             .navigationBarTitleDisplayMode(.inline)
 #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", action: dismiss.callAsFunction)
-                }
+                cancelToolbarItem(action: dismiss.callAsFunction)
             }
         }
     }
