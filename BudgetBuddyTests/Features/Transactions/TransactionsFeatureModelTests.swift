@@ -138,6 +138,23 @@ struct TransactionsFeatureModelTests {
         )
     }
 
+    @Test("confirmDelete on the last remaining transaction surfaces .error, not .loading or .empty")
+    func deleteLastItemRollbackOnFailure() async {
+        let sole = makeTransaction(amount: 100, date: .now)
+        let model = makeModel(transactionsRepo: FailOnDeleteRepo(items: [sole]))
+
+        await model.reload()
+
+        await model.confirmDelete(transactionID: sole.id)
+
+        // Optimistically removing the only row empties the list (viewState → .loading); the
+        // restored snapshot must bring it back and land on .error so the inline banner — not
+        // the empty/loading state — renders.
+        #expect(model.transactions.count == 1, "The sole transaction should be restored after a failed delete")
+        #expect(model.groupedTransactions.count == 1)
+        #expect(model.viewState == .error(.transport("Simulated delete failure")))
+    }
+
     @Test("deleting a day's only transaction drops that day group and keeps the other day (issue #73)")
     func deleteRemovesEmptyDayGroup() async {
         let today = Calendar.current.startOfDay(for: .now)

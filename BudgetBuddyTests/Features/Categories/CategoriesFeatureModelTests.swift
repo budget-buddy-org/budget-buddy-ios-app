@@ -36,30 +36,24 @@ struct CategoriesFeatureModelTests {
             "A failed list-triggered delete should set viewState to .error so the inline banner renders"
         )
     }
-}
 
-/// Returns categories on reads but throws on `delete()`.
-private struct FailOnDeleteCategoriesRepo: CategoriesRepository {
-    let categories: [BudgetBuddyContracts.Category]
+    @Test("confirmDelete on the last remaining category surfaces .error, not .loading or .empty")
+    func deleteLastItemRollbackOnFailure() async {
+        let sole = Category(id: UUID(), name: "Groceries")
+        let model = CategoriesFeatureModel(
+            repository: FailOnDeleteCategoriesRepo(categories: [sole]),
+            transactionsRepository: FixedTransactionsRepository(transactions: [])
+        )
 
-    func fetchFirstPage() async throws -> PaginatedCategories {
-        PaginatedCategories(items: categories, meta: PaginationMeta(page: 0, size: 20, total: Int64(categories.count)))
+        await model.reload()
+
+        model.requestDelete(categoryId: sole.id)
+        await model.confirmDelete()
+
+        // Optimistically removing the only row empties the list (viewState → .loading); the
+        // restored snapshot must bring it back and land on .error so the inline banner — not
+        // the empty/loading state — renders.
+        #expect(model.categories.count == 1, "The sole category should be restored after a failed delete")
+        #expect(model.viewState == .error(.transport("Simulated delete failure")))
     }
-    func fetchPage(_ page: Int) async throws -> PaginatedCategories {
-        PaginatedCategories(items: categories, meta: PaginationMeta(page: page, size: 20, total: Int64(categories.count)))
-    }
-    func fetchAll() async throws -> [BudgetBuddyContracts.Category] { categories }
-    func get(categoryId: UUID) async throws -> BudgetBuddyContracts.Category {
-        guard let match = categories.first(where: { $0.id == categoryId }) else {
-            throw AppError.transport("not found")
-        }
-        return match
-    }
-    func create(name: String, monthlyBudget: Int64?) async throws -> BudgetBuddyContracts.Category {
-        BudgetBuddyContracts.Category(id: UUID(), name: name, monthlyBudget: monthlyBudget)
-    }
-    func update(categoryId: UUID, name: String, monthlyBudget: Int64?) async throws -> BudgetBuddyContracts.Category {
-        BudgetBuddyContracts.Category(id: categoryId, name: name, monthlyBudget: monthlyBudget)
-    }
-    func delete(categoryId: UUID) async throws { throw AppError.transport("Simulated delete failure") }
 }

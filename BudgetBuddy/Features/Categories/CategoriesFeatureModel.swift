@@ -216,12 +216,8 @@ final class CategoriesFeatureModel {
         } catch {
             Logger.ui.error("categories: delete error — \(error)")
             categories = snapshot
-            // The delete is triggered from the list, where the editor sheet (the only surface
-            // that renders `editorErrorMessage`) is not mounted. Route the failure to
-            // `viewState` so the list's inline error banner shows it — and map to `AppError`
-            // so transport vs. problem-detail messaging matches the rest of the model. The
-            // restored snapshot is always non-empty (we just removed an existing row), so the
-            // banner renders rather than the full-screen error state.
+            // Editor sheet isn't mounted for list-triggered deletes — route to viewState so
+            // the inline banner shows it (restored snapshot is non-empty). See issue #83.
             viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
         }
     }
