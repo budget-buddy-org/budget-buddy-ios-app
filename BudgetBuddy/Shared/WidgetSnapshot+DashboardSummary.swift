@@ -5,7 +5,9 @@ import BudgetBuddyShared
 // Main-app-only extension: maps DashboardSummary (from BudgetBuddyContracts) to WidgetSnapshot.
 // Not compiled into the widget extension target.
 extension WidgetSnapshot {
-    init(_ summary: DashboardSummary) {
+    // `nonisolated`: pure value mapping between two `Sendable` types, called off the main actor
+    // from the dashboard's detached widget-refresh task.
+    nonisolated init(_ summary: DashboardSummary) {
         self.init(
             currency: summary.currency,
             totalIncome: summary.totalIncome,

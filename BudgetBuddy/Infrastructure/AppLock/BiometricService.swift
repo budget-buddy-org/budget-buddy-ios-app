@@ -27,13 +27,13 @@ enum BiometricError: LocalizedError, Sendable {
     }
 }
 
-protocol BiometricService: Sendable {
+nonisolated protocol BiometricService: Sendable {
     var biometricType: BiometricType { get }
     var canEvaluate: Bool { get }
     func authenticate(reason: String) async throws
 }
 
-struct LiveBiometricService: BiometricService {
+nonisolated struct LiveBiometricService: BiometricService {
     var biometricType: BiometricType {
         let context = LAContext()
         var error: NSError?

@@ -49,7 +49,7 @@ final class DashboardFeatureModel {
                 let snapshot = WidgetSnapshot(result)
                 try? WidgetSnapshotStore.save(snapshot)
                 try? WidgetSnapshotStore.save(snapshot, for: range)
-                await WidgetCenter.shared.reloadAllTimelines()
+                WidgetCenter.shared.reloadAllTimelines()
             }
         } catch {
             Logger.ui.error("dashboard: reload error — \(error)")
