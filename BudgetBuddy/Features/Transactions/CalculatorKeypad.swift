@@ -39,6 +39,10 @@ struct AmountHeaderView: View {
                     // Honors Reduce Motion by leaving the caret steady.
                     caretVisible = isActive
                     guard isActive, !reduceMotion else { return }
+                    // Yield so the solid frame commits before the blink is armed; otherwise both
+                    // writes land in the same synchronous MainActor window and SwiftUI coalesces
+                    // them into a net false→false transition, so the animation never triggers.
+                    await Task.yield()
                     caretVisible = false
                 }
         }

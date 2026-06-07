@@ -54,9 +54,12 @@ struct TransactionSearchView: View {
             // `@FocusState` is set it reads back `true` even while the field is still absent, so
             // there's no reliable "did it take" signal to break on.) Keyed on `isSearchPresented`
             // so it re-arms on every re-open.
+            // The field's responder install resolves within an iteration or two in practice; the
+            // 6 × 50 ms = 300 ms ceiling is a generous upper bound that still lands the focus on
+            // any device Apple ships iOS 26 on. Later iterations are harmless no-ops once focused.
             .task(id: isSearchPresented) {
                 guard isSearchPresented else { return }
-                for _ in 0..<12 {
+                for _ in 0..<6 {
                     try? await Task.sleep(for: .milliseconds(50))
                     isSearchFieldFocused = true
                 }
