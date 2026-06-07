@@ -155,6 +155,28 @@ struct MoneyExpressionTests {
         #expect(expression.minorUnits == 3000)
     }
 
+    @Test("equals with no pending operator is a no-op and keeps the entry editable")
+    func equalsWithoutOperatorKeepsEntry() {
+        var expression = MoneyExpression()
+        expression.inputDigit(2)
+        expression.inputDigit(5)
+        expression.evaluate() // nothing pending — must not start a fresh entry
+        expression.inputDigit(3)
+        #expect(expression.display(locale: Self.posix).amount == "253")
+        #expect(expression.minorUnits == 25300)
+    }
+
+    @Test("a negative result passes through (for the editor to reject)")
+    func negativeResultPassesThrough() {
+        var expression = MoneyExpression()
+        expression.inputDigit(5)
+        expression.inputOperator(.subtract)
+        expression.inputDigit(1)
+        expression.inputDigit(0)
+        expression.evaluate()
+        #expect(expression.minorUnits == -500)
+    }
+
     @Test("typing after equals starts a new number")
     func typingAfterEqualsStartsFresh() {
         var expression = MoneyExpression()

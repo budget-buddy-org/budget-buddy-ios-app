@@ -36,7 +36,9 @@ public struct MoneyExpression: Equatable, Sendable {
         public let isPlaceholder: Bool
     }
 
-    /// Max fraction digits for money entry.
+    /// Max fraction digits for money entry. Assumes 2-decimal currencies (EUR, USD, GBP, …);
+    /// zero-decimal (JPY) or 3-decimal (KWD) currencies would need a per-currency limit — and a
+    /// matching change to ``init(minorUnits:)``'s `/ 100` — if added later.
     private static let fractionLimit = 2
     /// Fixed locale for canonical (machine) parsing/serialization, independent of the user's region.
     private static let canonicalLocale = Locale(identifier: "en_US_POSIX")
@@ -112,10 +114,10 @@ public struct MoneyExpression: Equatable, Sendable {
     /// Applies the `=` key: collapses any pending operation into a single result that becomes the
     /// new entry. A no-op when there is nothing pending.
     public mutating func evaluate() {
-        guard let op = pendingOperator, let first = firstOperand else {
-            justEvaluated = true
-            return
-        }
+        // No-op when there is nothing pending — crucially *without* setting `justEvaluated`, so a
+        // subsequent digit continues the current entry (e.g. "25" then "=" then "3" → "253")
+        // rather than wiping it.
+        guard let op = pendingOperator, let first = firstOperand else { return }
         let result = currentEntryValue.map { Self.evaluate(first, op, $0) } ?? first
         firstOperand = nil
         pendingOperator = nil
@@ -235,16 +237,14 @@ public struct MoneyExpression: Equatable, Sendable {
         NSDecimalNumber(decimal: value).description(withLocale: canonicalLocale)
     }
 
-    /// Locale-formatted value with grouping and up to 2 trimmed fraction digits.
+    /// Locale-formatted value with grouping and up to 2 trimmed fraction digits. Uses the
+    /// value-type `Decimal.FormatStyle` rather than a `NumberFormatter` so nothing is allocated
+    /// per call (the render loop calls this on every keypad tap); the system caches the underlying
+    /// ICU formatter internally.
     private static func grouped(_ value: Decimal, locale: Locale) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.locale = locale
-        formatter.usesGroupingSeparator = true
-        formatter.minimumFractionDigits = 0
-        formatter.maximumFractionDigits = fractionLimit
-        return formatter.string(from: NSDecimalNumber(decimal: value))
-            ?? NSDecimalNumber(decimal: value).description(withLocale: canonicalLocale)
+        value.formatted(
+            .number.locale(locale).grouping(.automatic).precision(.fractionLength(0...fractionLimit))
+        )
     }
 
     /// Formats the in-progress `entry` for display: groups the integer part and preserves the
@@ -262,13 +262,7 @@ public struct MoneyExpression: Equatable, Sendable {
 
     private static func groupedInteger(_ digits: String, locale: Locale) -> String {
         let source = digits.isEmpty ? "0" : digits
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.locale = locale
-        formatter.usesGroupingSeparator = true
-        formatter.maximumFractionDigits = 0
-        let value = NSDecimalNumber(string: source, locale: canonicalLocale)
-        guard value != .notANumber else { return source }
-        return formatter.string(from: value) ?? source
+        guard let value = Decimal(string: source, locale: canonicalLocale) else { return source }
+        return value.formatted(.number.locale(locale).grouping(.automatic).precision(.fractionLength(0)))
     }
 }

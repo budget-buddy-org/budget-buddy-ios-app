@@ -13,17 +13,19 @@ struct AmountHeaderView: View {
     /// Whether the calculator keypad is the active input (drives the caret).
     let isActive: Bool
 
+    @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .largeTitle) private var fontSize: CGFloat = 52
 
     var body: some View {
-        let display = expression.display()
-        HStack(alignment: .firstTextBaseline, spacing: 2) {
+        let display = expression.display(locale: locale)
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            // A hidden leading caret balances the trailing one so the amount stays optically
+            // centered whether or not the caret is visible.
+            caret.hidden()
             label(for: display)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
-            if isActive {
-                caret
-            }
+            caret.opacity(isActive ? 0.9 : 0)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
@@ -51,7 +53,6 @@ struct AmountHeaderView: View {
         Capsule()
             .fill(.tint)
             .frame(width: 3, height: fontSize * 0.9)
-            .opacity(0.9)
             .accessibilityHidden(true)
     }
 
@@ -68,8 +69,9 @@ struct AmountHeaderView: View {
 /// entry supports inline math (e.g. `25 + 5 = 30`) without the system keyboard.
 struct CalculatorKeypad: View {
     @Binding var expression: MoneyExpression
+    @Environment(\.locale) private var locale
 
-    private let decimalSeparator = Locale.current.decimalSeparator ?? "."
+    private var decimalSeparator: String { locale.decimalSeparator ?? "." }
 
     var body: some View {
         VStack(spacing: 10) {
