@@ -4,175 +4,385 @@ import BudgetBuddySharedUI
 import SwiftUI
 
 struct TransactionEditorView: View {
+    let model: TransactionsFeatureModel
+    @Environment(\.dismiss) private var dismiss
+
     private enum CategorySelection: Hashable {
         case none
         case category(UUID)
         case createNew
     }
 
-    let model: TransactionsFeatureModel
-    @Environment(\.dismiss) private var dismiss
+#if os(iOS)
+    /// Which input surface is active. The amount uses the in-app calculator keypad; the note uses
+    /// the system keyboard. Only one is shown at a time so they never fight for the bottom inset.
+    private enum ActiveInput {
+        case amount
+        case note
+    }
 
+    @State private var expression = MoneyExpression()
+    @State private var activeInput: ActiveInput = .amount
+    @State private var showDatePicker = false
+    @FocusState private var isNoteFocused: Bool
+#else
     @State private var amountText = ""
+#endif
     @State private var showCurrencyPicker = false
     @State private var showCategoryCreation = false
     @State private var isCreatingCategory = false
     @State private var categoryIdBeforeCreation: UUID? = nil
-    @FocusState private var isAmountFocused: Bool
-    @ScaledMetric(relativeTo: .largeTitle) private var amountFontSize: CGFloat = 56
 
     var body: some View {
-        @Bindable var model = model
         NavigationStack {
-            Form {
-                // 1. Type toggle
-                Section {
-                    Picker("Type", selection: $model.editorDraft.type) {
-                        ForEach(TransactionType.allCases, id: \.self) { type in
-                            Text(type.rawValue.capitalized).tag(type)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                    .accessibilityIdentifier(AID.TransactionEditor.typePicker)
-                }
-
-                // 2. Amount + currency
-                Section {
-                    amountEntry
-                        .listRowSeparator(.hidden)
-                    currencyButton
-                        .listRowSeparator(.hidden)
-                    if let amountValidationMessage {
-                        Label(amountValidationMessage, systemImage: "exclamationmark.triangle")
-                            .font(.footnote)
-                            .foregroundStyle(.orange)
-                            .listRowSeparator(.hidden)
-                    }
-                }
-
-                // 3. Details
-                Section("Details") {
-                    Picker("Category", selection: categoryPickerBinding) {
-                        Text("None").tag(CategorySelection.none)
-                        ForEach(model.categories) { category in
-                            Text(category.name).tag(CategorySelection.category(category.id))
-                        }
-                        Text("Create Category").tag(CategorySelection.createNew)
-                    }
-                    .accessibilityIdentifier(AID.TransactionEditor.categoryPicker)
-
-                    if isCreatingCategory {
-                        Button("Add Category") {
-                            categoryIdBeforeCreation = model.editorDraft.categoryId
-                            showCategoryCreation = true
-                        }
-                    }
-
-                    datePicker
-                }
-
-                // 4. Note
-                Section("Note") {
-                    TextField("Optional description", text: $model.editorDraft.description, axis: .vertical)
-                        .lineLimit(3...6)
+            editorContent
+                .navigationTitle(title)
 #if os(iOS)
-                        .textInputAutocapitalization(.sentences)
+                .navigationBarTitleDisplayMode(.inline)
 #endif
-                        .autocorrectionDisabled(false)
+                .toolbar { toolbarContent }
+                .overlay {
+                    if model.isSaving { ProgressView() }
                 }
-
-                if let message = model.categoriesErrorMessage {
-                    Section {
-                        Label(message, systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
-                    }
+                .sheet(isPresented: $showCurrencyPicker) {
+                    CurrencyList(
+                        preselectedCurrency: Currency.find(code: model.editorDraft.currency),
+                        onSelection: { model.editorDraft.currency = $0.code }
+                    )
                 }
-
-                if let message = model.editorErrorMessage {
-                    Section {
-                        Label(message, systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
-                    }
-                }
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(title)
 #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-#elseif os(macOS)
-            .formStyle(.grouped)
+                .sheet(isPresented: $showDatePicker) {
+                    DatePickerSheet(date: dateBinding)
+                }
 #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        model.dismissSheet()
-                        dismiss()
+                .sheet(isPresented: $showCategoryCreation, onDismiss: {
+                    if model.editorDraft.categoryId != categoryIdBeforeCreation {
+                        isCreatingCategory = false
                     }
+                }) {
+                    NewCategorySheet(model: model)
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(saveButtonTitle) {
-                        Task {
-                            await model.saveEditor()
-                            if model.presentedSheet == nil {
-                                dismiss()
-                            }
-                        }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(model.isSaving || !model.canSaveTransaction || !model.hasEditorChanges)
-                    .accessibilityIdentifier(AID.TransactionEditor.saveButton)
+                .onAppear(perform: setup)
+#if os(iOS)
+                .onChange(of: expression) {
+                    model.editorDraft.amountMinorUnits = expression.minorUnits
                 }
-            }
-            .overlay {
-                if model.isSaving { ProgressView() }
-            }
-            .sheet(isPresented: $showCurrencyPicker) {
-                CurrencyList(
-                    preselectedCurrency: Currency.find(code: model.editorDraft.currency),
-                    onSelection: { model.editorDraft.currency = $0.code }
-                )
-            }
-            .sheet(isPresented: $showCategoryCreation, onDismiss: {
-                if model.editorDraft.categoryId != categoryIdBeforeCreation {
-                    isCreatingCategory = false
+                .onChange(of: isNoteFocused) { _, focused in
+                    // Surrender the keypad to the system keyboard while editing the note.
+                    if focused { activeInput = .note }
                 }
-            }) {
-                NewCategorySheet(model: model)
-            }
-            .onAppear {
-                if model.editorDraft.currency.isEmpty {
-                    model.editorDraft.currency = "USD"
-                }
-                amountText = TransactionAmountFormatter.editableString(
-                    fromMinorUnits: model.editorDraft.amountMinorUnits
-                )
-                isAmountFocused = true
-            }
+#endif
         }
     }
 
-    // MARK: - Amount Entry
+    // MARK: - Content
 
-    private var amountEntry: some View {
-        // No built-in placeholder: a centered, empty, focused field draws the placeholder
-        // glyph *and* the caret at once, leaving a stray blue bar beside a gray "0". Instead
-        // the focused-empty state shows only the caret, and we render the dimmed "0"
-        // ourselves when the field is empty and unfocused.
-        TextField("", text: $amountText)
-            .font(.system(size: amountFontSize, weight: .bold, design: .rounded))
+    @ViewBuilder
+    private var editorContent: some View {
+#if os(iOS)
+        iosContent
+#else
+        legacyForm
+#endif
+    }
+
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button {
+                model.dismissSheet()
+                dismiss()
+            } label: {
+#if os(iOS)
+                Image(systemName: "xmark")
+#else
+                Text("Cancel")
+#endif
+            }
+            .accessibilityLabel("Cancel")
+        }
+#if !os(iOS)
+        // On iOS the Save action lives in the bottom action bar (Revolut-style pill).
+        ToolbarItem(placement: .confirmationAction) {
+            Button(saveButtonTitle) { save() }
+                .buttonStyle(.borderedProminent)
+                .disabled(!canSave)
+                .accessibilityIdentifier(AID.TransactionEditor.saveButton)
+        }
+#endif
+    }
+
+#if os(iOS)
+    // MARK: - iOS layout (Revolut-style, single screen, no scrolling)
+
+    private var iosContent: some View {
+        @Bindable var model = model
+        return VStack(spacing: 0) {
+            Picker("Type", selection: $model.editorDraft.type) {
+                ForEach(TransactionType.allCases, id: \.self) { type in
+                    Text(type.rawValue.capitalized).tag(type)
+                }
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            .padding(.top, 8)
+            .accessibilityIdentifier(AID.TransactionEditor.typePicker)
+
+            Spacer(minLength: 12)
+
+            VStack(spacing: 16) {
+                amountHeader
+                chipsRow
+                if let amountValidationMessage {
+                    Label(amountValidationMessage, systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                }
+            }
+            .padding(.horizontal)
+
+            Spacer(minLength: 12)
+
+            if let message = model.editorErrorMessage ?? model.categoriesErrorMessage {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal)
+                    .padding(.bottom, 4)
+            }
+
+            noteField
+                .padding(.horizontal)
+                .padding(.bottom, 8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(.systemGroupedBackground))
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                bottomActionBar
+                if activeInput == .amount {
+                    CalculatorKeypad(expression: $expression)
+                        .transition(.move(edge: .bottom))
+                }
+            }
+            .background(Color(.systemGroupedBackground))
+            .animation(.snappy(duration: 0.25), value: activeInput)
+        }
+    }
+
+    /// The big Revolut-style amount display. Tapping it makes the calculator keypad the active
+    /// input (dismissing the note's system keyboard).
+    private var amountHeader: some View {
+        Button {
+            isNoteFocused = false
+            activeInput = .amount
+        } label: {
+            AmountHeaderView(
+                expression: expression,
+                currencySymbol: currencySymbol,
+                amountColor: AmountStyle.color(for: model.editorDraft.type),
+                isActive: activeInput == .amount
+            )
+            .padding(.vertical, 4)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Category + currency selectors rendered as Revolut-style pill chips below the amount.
+    private var chipsRow: some View {
+        HStack(spacing: 8) {
+            Spacer(minLength: 0)
+            categoryChip
+            currencyChip
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var categoryChip: some View {
+        Menu {
+            Button("None") { model.editorDraft.categoryId = nil }
+            ForEach(model.categories) { category in
+                Button(category.name) { model.editorDraft.categoryId = category.id }
+            }
+            Divider()
+            Button("Create Category", systemImage: "plus") {
+                categoryIdBeforeCreation = model.editorDraft.categoryId
+                showCategoryCreation = true
+            }
+        } label: {
+            chipLabel(
+                text: selectedCategoryName ?? "Category",
+                isPlaceholder: selectedCategoryName == nil
+            )
+        }
+        .tint(.primary)
+        .accessibilityIdentifier(AID.TransactionEditor.categoryPicker)
+    }
+
+    private var currencyChip: some View {
+        Button {
+            showCurrencyPicker = true
+        } label: {
+            chipLabel(text: model.editorDraft.currency, isPlaceholder: false)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func chipLabel(text: String, isPlaceholder: Bool) -> some View {
+        HStack(spacing: 6) {
+            Text(text)
+                .font(.subheadline.weight(.semibold))
+            Image(systemName: "chevron.down")
+                .font(.caption2.weight(.bold))
+        }
+        .foregroundStyle(isPlaceholder ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(Color(.tertiarySystemFill), in: .capsule)
+    }
+
+    private var selectedCategoryName: String? {
+        guard let id = model.editorDraft.categoryId else { return nil }
+        return model.categories.first { $0.id == id }?.name
+    }
+
+    /// A compact, native-styled note field that sits just above the action bar.
+    private var noteField: some View {
+        @Bindable var model = model
+        return TextField("Add a note", text: $model.editorDraft.description, axis: .vertical)
+            .lineLimit(1...3)
+            .focused($isNoteFocused)
+            .textInputAutocapitalization(.sentences)
+            .autocorrectionDisabled(false)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 14))
+    }
+
+    /// Revolut-style bottom bar: a circular date button beside a full-width Save pill, sitting
+    /// above the calculator keypad. Both are flat (no shadow) to match the chips and note field.
+    private var bottomActionBar: some View {
+        HStack(spacing: 12) {
+            dateButton
+            savePill
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
+    }
+
+    private var dateButton: some View {
+        Button {
+            isNoteFocused = false
+            showDatePicker = true
+        } label: {
+            Image(systemName: "calendar")
+                .font(.system(size: 22, weight: .medium))
+                .frame(width: Self.actionHeight, height: Self.actionHeight)
+        }
+        .buttonStyle(ActionCircleButtonStyle())
+        .accessibilityLabel("Date")
+        .accessibilityValue(model.editorDraft.date.formatted(date: .abbreviated, time: .omitted))
+    }
+
+    private var savePill: some View {
+        Button {
+            save()
+        } label: {
+            Text(saveButtonTitle)
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .frame(height: Self.actionHeight)
+        }
+        .buttonStyle(ActionPillButtonStyle(isEnabled: canSave))
+        .disabled(!canSave)
+        .accessibilityIdentifier(AID.TransactionEditor.saveButton)
+    }
+
+    /// Shared height for the date button and Save pill (matched to the Revolut layout).
+    private static let actionHeight: CGFloat = 60
+
+    private var currencySymbol: String {
+        Currency.find(code: model.editorDraft.currency)?.symbol ?? model.editorDraft.currency
+    }
+
+    private var dateBinding: Binding<Date> {
+        @Bindable var model = model
+        return $model.editorDraft.date
+    }
+#endif
+
+#if !os(iOS)
+    // MARK: - macOS / visionOS layout (grouped form with system keyboard)
+
+    private var legacyForm: some View {
+        @Bindable var model = model
+        return Form {
+            Section {
+                Picker("Type", selection: $model.editorDraft.type) {
+                    ForEach(TransactionType.allCases, id: \.self) { type in
+                        Text(type.rawValue.capitalized).tag(type)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier(AID.TransactionEditor.typePicker)
+            }
+
+            Section {
+                legacyAmountField
+                    .listRowSeparator(.hidden)
+                currencyButton
+                    .listRowSeparator(.hidden)
+                if let amountValidationMessage {
+                    Label(amountValidationMessage, systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                        .listRowSeparator(.hidden)
+                }
+            }
+
+            Section("Details") {
+                categoryFormPicker
+                datePicker
+            }
+
+            Section("Note") {
+                TextField("Optional description", text: $model.editorDraft.description, axis: .vertical)
+                    .lineLimit(3...6)
+                    .autocorrectionDisabled(false)
+            }
+
+            if let message = model.categoriesErrorMessage {
+                Section {
+                    Label(message, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                }
+            }
+
+            if let message = model.editorErrorMessage {
+                Section {
+                    Label(message, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                }
+            }
+        }
+#if os(macOS)
+        .formStyle(.grouped)
+#endif
+    }
+
+    private var legacyAmountField: some View {
+        @Bindable var model = model
+        return TextField("", text: $amountText)
+            .font(.system(size: 48, weight: .bold, design: .rounded))
             .multilineTextAlignment(.center)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
-#if os(iOS)
-            .keyboardType(.decimalPad)
-#endif
-            .focused($isAmountFocused)
-            .frame(maxWidth: .infinity, minHeight: 80)
+            .frame(maxWidth: .infinity, minHeight: 72)
             .overlay {
-                if amountText.isEmpty && !isAmountFocused {
+                if amountText.isEmpty {
                     Text("0")
-                        .font(.system(size: amountFontSize, weight: .bold, design: .rounded))
+                        .font(.system(size: 48, weight: .bold, design: .rounded))
                         .foregroundStyle(.tertiary)
                         .allowsHitTesting(false)
                 }
@@ -183,23 +393,6 @@ struct TransactionEditorView: View {
                 model.editorDraft.amountMinorUnits = TransactionAmountFormatter.parseMinorUnits(newValue)
             }
     }
-
-    /// Inline amount error, surfaced only once the user has typed something so the
-    /// field doesn't nag while empty. `nil` parse means non-numeric or out-of-Int64-range.
-    private var amountValidationMessage: String? {
-        guard !amountText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        guard let amount = model.editorDraft.amountMinorUnits else {
-            return "Enter a valid amount."
-        }
-        return SchemaValidation.error(
-            for: amount,
-            against: TransactionWrite.amountRule,
-            label: "Amount",
-            format: { TransactionAmountFormatter.decimalString(fromMinorUnits: $0) }
-        )
-    }
-
-    // MARK: - Currency Button
 
     private var currencyButton: some View {
         HStack {
@@ -220,27 +413,28 @@ struct TransactionEditorView: View {
         .padding(.bottom, 8)
     }
 
-    // MARK: - Date
+    @ViewBuilder
+    private var categoryFormPicker: some View {
+        Picker("Category", selection: categoryPickerBinding) {
+            Text("None").tag(CategorySelection.none)
+            ForEach(model.categories) { category in
+                Text(category.name).tag(CategorySelection.category(category.id))
+            }
+            Text("Create Category").tag(CategorySelection.createNew)
+        }
+        .accessibilityIdentifier(AID.TransactionEditor.categoryPicker)
+
+        if isCreatingCategory {
+            Button("Add Category") {
+                categoryIdBeforeCreation = model.editorDraft.categoryId
+                showCategoryCreation = true
+            }
+        }
+    }
 
     private var datePicker: some View {
         @Bindable var model = model
         return DatePicker("Date", selection: $model.editorDraft.date, displayedComponents: .date)
-    }
-
-    // MARK: - Helpers
-
-    private var title: String {
-        switch model.editorMode {
-        case .create: "Add Transaction"
-        case .edit: "Edit Transaction"
-        }
-    }
-
-    private var saveButtonTitle: String {
-        switch model.editorMode {
-        case .create: "Create"
-        case .edit: "Save"
-        }
     }
 
     private var categoryPickerBinding: Binding<CategorySelection> {
@@ -264,8 +458,137 @@ struct TransactionEditorView: View {
             }
         )
     }
+#endif
 
+    // MARK: - Save
+
+    private var canSave: Bool {
+        !model.isSaving && model.canSaveTransaction && model.hasEditorChanges
+    }
+
+    private func save() {
+        Task {
+            await model.saveEditor()
+            if model.presentedSheet == nil {
+                dismiss()
+            }
+        }
+    }
+
+    private func setup() {
+        if model.editorDraft.currency.isEmpty {
+            model.editorDraft.currency = "USD"
+        }
+#if os(iOS)
+        expression = MoneyExpression(minorUnits: model.editorDraft.amountMinorUnits)
+        activeInput = .amount
+#else
+        amountText = TransactionAmountFormatter.editableString(
+            fromMinorUnits: model.editorDraft.amountMinorUnits
+        )
+#endif
+    }
+
+    // MARK: - Validation
+
+    /// Inline amount error, surfaced only once the user has entered something so the
+    /// field doesn't nag while empty. `nil` parse means out-of-range / non-numeric.
+    private var amountValidationMessage: String? {
+#if os(iOS)
+        guard !expression.isEmpty else { return nil }
+#else
+        guard !amountText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+#endif
+        guard let amount = model.editorDraft.amountMinorUnits else {
+            return "Enter a valid amount."
+        }
+        return SchemaValidation.error(
+            for: amount,
+            against: TransactionWrite.amountRule,
+            label: "Amount",
+            format: { TransactionAmountFormatter.decimalString(fromMinorUnits: $0) }
+        )
+    }
+
+    // MARK: - Helpers
+
+    private var title: String {
+        switch model.editorMode {
+        case .create: "Add Transaction"
+        case .edit: "Edit Transaction"
+        }
+    }
+
+    private var saveButtonTitle: String {
+        switch model.editorMode {
+        case .create: "Create"
+        case .edit: "Save"
+        }
+    }
 }
+
+#if os(iOS)
+// MARK: - Action button styles
+
+/// Flat circular action button (the date button) — neutral fill, no shadow, so it reads the same
+/// as the chips and note field.
+private struct ActionCircleButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.primary)
+            .background(Color(.tertiarySystemFill), in: .circle)
+            .contentShape(.circle)
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+    }
+}
+
+/// Flat full-width prominent pill (the Save button) — accent fill when enabled, neutral fill when
+/// disabled, no shadow in either state (matching Revolut's flat Continue button).
+private struct ActionPillButtonStyle: ButtonStyle {
+    let isEnabled: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(isEnabled ? AnyShapeStyle(Color.white) : AnyShapeStyle(.secondary))
+            .background(
+                isEnabled ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color(.tertiarySystemFill)),
+                in: .capsule
+            )
+            .contentShape(.capsule)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+    }
+}
+
+// MARK: - Date Picker Sheet
+
+/// A compact sheet hosting a graphical date picker, presented from the bottom action bar's
+/// circular calendar button (Revolut-style).
+private struct DatePickerSheet: View {
+    @Binding var date: Date
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            DatePicker("Date", selection: $date, displayedComponents: .date)
+                .datePickerStyle(.graphical)
+                .labelsHidden()
+                .padding()
+                .frame(maxHeight: .infinity, alignment: .top)
+                .navigationTitle("Date")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
+                }
+        }
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+    }
+}
+#endif
 
 // MARK: - New Category Sheet
 

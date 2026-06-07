@@ -24,6 +24,12 @@ enum AID {
         static let amountField = "transactionEditor.amountField"
         static let categoryPicker = "transactionEditor.categoryPicker"
         static let saveButton = "transactionEditor.saveButton"
+
+        /// Identifier for a calculator-keypad digit key (0–9), e.g. `key("4")`.
+        static func key(_ symbol: String) -> String { "transactionEditor.key.\(symbol)" }
+        static let keyDecimal = "transactionEditor.key.decimal"
+        static let keyBackspace = "transactionEditor.key.backspace"
+        static let keyEquals = "transactionEditor.key.equals"
     }
 
     enum Categories {

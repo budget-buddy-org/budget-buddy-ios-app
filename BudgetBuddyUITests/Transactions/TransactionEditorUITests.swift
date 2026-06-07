@@ -14,6 +14,15 @@ final class TransactionEditorUITests: UITestCase {
         XCTAssertTrue(waitFor(app.navigationBars["Add Transaction"]))
     }
 
+    /// Enters an amount via the in-app calculator keypad by tapping one digit key per character.
+    private func enterAmount(_ digits: String) {
+        for character in digits {
+            let key = app.buttons["transactionEditor.key.\(character)"].firstMatch
+            XCTAssertTrue(waitFor(key), "Keypad key \"\(character)\" should be tappable")
+            key.tap()
+        }
+    }
+
     /// A category is required by the schema, so Save stays disabled until one is picked.
     private func selectCategory(_ name: String) {
         let picker = app.descendants(matching: .any)
@@ -33,9 +42,7 @@ final class TransactionEditorUITests: UITestCase {
         XCTAssertTrue(waitFor(typePicker))
         // Expense is the default — no need to switch.
 
-        let amountField = app.textFields.matching(identifier: "transactionEditor.amountField").firstMatch
-        amountField.tap()
-        amountField.typeText("42")
+        enterAmount("42")
 
         selectCategory("Groceries")
 
@@ -54,9 +61,7 @@ final class TransactionEditorUITests: UITestCase {
         XCTAssertTrue(waitFor(typePicker))
         typePicker.buttons["Income"].tap()
 
-        let amountField = app.textFields.matching(identifier: "transactionEditor.amountField").firstMatch
-        amountField.tap()
-        amountField.typeText("100")
+        enterAmount("100")
 
         selectCategory("Groceries")
 
