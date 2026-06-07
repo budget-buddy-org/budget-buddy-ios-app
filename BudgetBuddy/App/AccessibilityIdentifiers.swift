@@ -47,4 +47,9 @@ enum AID {
         static let signOutButton = "settings.signOutButton"
         static let exitDemoButton = "settings.exitDemoButton"
     }
+
+    enum AppLock {
+        static let appLockToggle = "appLock.appLockToggle"
+        static let unlockButton = "appLock.unlockButton"
+    }
 }

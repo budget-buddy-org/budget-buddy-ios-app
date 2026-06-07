@@ -56,6 +56,7 @@ struct SettingsRootView: View {
                     applyButtonTitle: "Apply and Sign Out",
                     applyDescription: "Switch the API and OIDC issuer at runtime. Saving changes signs out the current session immediately."
                 )
+                AppLockSettingsSection()
             }
 
             Section("About") {
@@ -153,4 +154,5 @@ private final class SettingsFeatureModel {
 #Preview {
     NavigationStack { SettingsRootView() }
         .environment(RootCoordinator(connectivityMonitor: MockConnectivityMonitor()))
+        .environment(AppLockCoordinator())
 }

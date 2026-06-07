@@ -4,7 +4,10 @@ import SwiftUI
 
 struct RootView: View {
     @State private var coordinator = RootCoordinator()
+    @State private var lockCoordinator = AppLockCoordinator()
     @AppStorage("colorSchemePreference") private var colorSchemeRaw: String = ColorSchemePreference.system.rawValue
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var backgroundedAt: Date?
 
     private var colorScheme: ColorScheme? {
         (ColorSchemePreference(rawValue: colorSchemeRaw) ?? .system).swiftUIColorScheme
@@ -23,10 +26,17 @@ struct RootView: View {
                     SignInPlaceholderView()
                 case .authenticated, .demo:
                     AppShellView()
+                        .overlay {
+                            if lockCoordinator.isLocked {
+                                AppLockView()
+                                    .environment(lockCoordinator)
+                            }
+                        }
                 }
             }
         }
         .environment(coordinator)
+        .environment(lockCoordinator)
         .preferredColorScheme(colorScheme)
         .onOpenURL { url in
             guard let link = DeepLink(url: url) else { return }
@@ -34,6 +44,38 @@ struct RootView: View {
         }
         .task {
             await coordinator.start()
+            lockOnAuthenticatedLaunch()
+        }
+        .onChange(of: coordinator.sessionState) { _, newState in
+            if newState == .authenticated || newState == .demo {
+                lockOnAuthenticatedLaunch()
+            }
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            switch newPhase {
+            case .background, .inactive:
+                if case .ready = coordinator.bootstrapPhase,
+                   coordinator.sessionState == .authenticated || coordinator.sessionState == .demo {
+                    backgroundedAt = Date()
+                }
+            case .active:
+                if let bg = backgroundedAt {
+                    backgroundedAt = nil
+                    if lockCoordinator.shouldLockAfterBackground(since: bg) {
+                        lockCoordinator.lockIfEnabled()
+                        Task { await lockCoordinator.tryBiometricAuth() }
+                    }
+                }
+            @unknown default:
+                break
+            }
+        }
+    }
+
+    private func lockOnAuthenticatedLaunch() {
+        lockCoordinator.lockIfEnabled()
+        if lockCoordinator.isLocked {
+            Task { await lockCoordinator.tryBiometricAuth() }
         }
     }
 }
