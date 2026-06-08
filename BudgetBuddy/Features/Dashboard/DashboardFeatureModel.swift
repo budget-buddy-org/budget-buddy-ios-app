@@ -22,7 +22,22 @@ final class DashboardFeatureModel {
     private(set) var summary: DashboardSummary?
     private(set) var viewState: ViewState = .idle
     private(set) var isRefreshing = false
-    var selectedRange: TimeRange = .thisMonth
+
+    /// Per-range summaries kept for the lifetime of the model so returning to a
+    /// previously viewed range paints instantly (stale-while-revalidate) instead
+    /// of flashing a skeleton through another full network round-trip.
+    private var cache: [TimeRange: DashboardSummary] = [:]
+
+    /// Changing the range loads the new period. The setter drives loading (mirrors
+    /// `ChartsFeatureModel`) so the view needs only a single first-load `.task`,
+    /// which removes the launch double-load that the old separate range `.task` +
+    /// restore `.task` produced.
+    var selectedRange: TimeRange = .thisMonth {
+        didSet {
+            guard oldValue != selectedRange else { return }
+            Task { await loadForCurrentRange() }
+        }
+    }
 
     init(repository: DashboardRepository? = nil) {
         self.repository = repository ?? Container.shared.dashboardRepository()
@@ -33,18 +48,46 @@ final class DashboardFeatureModel {
             Logger.ui.debug("dashboard: loadIfNeeded skipped, state=\(String(describing: self.viewState))")
             return
         }
-        await reload()
+        await loadForCurrentRange()
     }
 
-    func reload() async {
-        Logger.ui.debug("dashboard: reload range=\(self.selectedRange.rawValue)")
-        viewState = .loading
+    /// Shows any cached summary for the current range immediately, then revalidates
+    /// quietly in the background; falls back to a skeleton-fronted load when the
+    /// range hasn't been seen yet.
+    private func loadForCurrentRange() async {
+        if let cached = cache[selectedRange] {
+            summary = cached
+            viewState = cached.breakdowns.isEmpty ? .empty : .loaded
+            await reload(silent: true)
+        } else {
+            await reload(silent: false)
+        }
+    }
+
+    /// Fetches the summary for the current range.
+    ///
+    /// - Parameter silent: When `true`, existing on-screen data is kept while the
+    ///   refresh runs (no skeleton) — used for cache hits and pull-to-refresh. When
+    ///   `false`, the screen is cleared to a skeleton first so a fresh range never
+    ///   shows another period's stale numbers.
+    func reload(silent: Bool = false) async {
+        // Pin the range for this fetch. Range changes spawn their own (uncancelled)
+        // load tasks, so a slow in-flight request can resolve after the user has
+        // moved on — the `range == selectedRange` guards below drop those stale
+        // results instead of writing one period's data under another.
+        let range = selectedRange
+        Logger.ui.debug("dashboard: reload range=\(range.rawValue) silent=\(silent)")
+        if !silent {
+            summary = nil
+            viewState = .loading
+        }
         do {
-            let result = try await repository.fetchSummary(in: selectedRange.interval())
+            let result = try await repository.fetchSummary(in: range.interval())
+            cache[range] = result
+            guard range == selectedRange else { return }
             summary = result
             viewState = result.breakdowns.isEmpty ? .empty : .loaded
             Logger.ui.debug("dashboard: loaded summary")
-            let range = selectedRange
             Task.detached(priority: .utility) {
                 let snapshot = WidgetSnapshot(result)
                 try? WidgetSnapshotStore.save(snapshot)
@@ -53,7 +96,9 @@ final class DashboardFeatureModel {
             }
         } catch {
             Logger.ui.error("dashboard: reload error — \(error)")
-            summary = nil
+            guard range == selectedRange else { return }
+            // Keep existing data on screen (inline banner) when a refresh fails;
+            // only fall through to a full-screen error when there's nothing to show.
             viewState = .error(.from(error))
         }
     }
@@ -61,12 +106,6 @@ final class DashboardFeatureModel {
     func refresh() async {
         isRefreshing = true
         defer { isRefreshing = false }
-        await reload()
-    }
-
-    func rangeChanged() {
-        Logger.ui.debug("dashboard: range changed to \(self.selectedRange.rawValue)")
-        viewState = .idle
-        summary = nil
+        await reload(silent: true)
     }
 }

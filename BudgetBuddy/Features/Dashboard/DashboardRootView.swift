@@ -52,8 +52,13 @@ struct DashboardRootView: View {
                 }
             }
             .task {
-                if let range = TimeRange(rawValue: savedRangeRaw) {
+                // Restore the saved range before the first load so launch fires a
+                // single fetch for the correct period. Setting the range drives the
+                // load via the model's `didSet`; otherwise load the default directly.
+                if let range = TimeRange(rawValue: savedRangeRaw), range != model.selectedRange {
                     model.selectedRange = range
+                } else {
+                    await model.loadIfNeeded()
                 }
             }
             .onChange(of: model.selectedRange) { _, newValue in
@@ -63,10 +68,6 @@ struct DashboardRootView: View {
                 if let range = coordinator.consumePendingDashboardRange() {
                     model.selectedRange = range
                 }
-            }
-            .task(id: model.selectedRange) {
-                model.rangeChanged()
-                await model.loadIfNeeded()
             }
             .refreshable {
                 await model.refresh()
@@ -89,30 +90,15 @@ struct DashboardRootView: View {
                 description: Text("No transactions recorded for this period.")
             )
         case .error(let appError) where model.summary == nil:
-            ContentUnavailableView {
-                Label(
-                    appError.isTransport ? "Service Unavailable" : "Couldn’t Load Dashboard",
-                    systemImage: appError.isTransport ? "exclamationmark.icloud" : "exclamationmark.triangle"
-                )
-            } description: {
-                Text(appError.isTransport
-                    ? "The server couldn’t be reached. Check your connection and try again."
-                    : appError.localizedDescription)
-            } actions: {
-                Button("Retry") {
-                    Task { await model.reload() }
-                }
+            FeatureErrorView(title: "Couldn’t Load Dashboard", appError: appError) {
+                Task { await model.reload() }
             }
         default:
             if let summary = model.summary {
                 List {
                     if case .error(let appError) = model.viewState {
                         Section {
-                            Label(
-                                appError.isTransport ? "Service Unavailable" : appError.localizedDescription,
-                                systemImage: appError.isTransport ? "exclamationmark.icloud" : "exclamationmark.triangle"
-                            )
-                            .foregroundStyle(.orange)
+                            InlineErrorBanner(appError: appError)
                         }
                     }
 
@@ -199,12 +185,7 @@ private struct DashboardSkeletonView: View {
             }
         }
         .appListStyle()
-        .redacted(reason: .placeholder)
-        .shimmering()
-        .allowsHitTesting(false)
-        .accessibilityElement()
-        .accessibilityLabel("Loading dashboard")
-        .accessibilityAddTraits(.updatesFrequently)
+        .skeleton(label: "Loading dashboard")
     }
 }
 

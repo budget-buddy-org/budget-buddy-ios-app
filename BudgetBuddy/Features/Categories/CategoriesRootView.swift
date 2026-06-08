@@ -55,13 +55,9 @@ struct CategoriesRootView: View {
     private var categoriesContent: some View {
         switch model.viewState {
         case .idle:
-            ContentUnavailableView {
-                ProgressView("Loading Categories")
-            }
+            CategoriesSkeletonView()
         case .loading where model.categories.isEmpty:
-            ContentUnavailableView {
-                ProgressView("Loading Categories")
-            }
+            CategoriesSkeletonView()
         case .empty:
             ContentUnavailableView(
                 "No Categories",
@@ -69,31 +65,14 @@ struct CategoriesRootView: View {
                 description: Text("Add a category to get started.")
             )
         case .error(let appError) where model.categories.isEmpty:
-            ContentUnavailableView {
-                Label(
-                    appError.isTransport ? "Service Unavailable" : "Couldn’t Load Categories",
-                    systemImage: appError.isTransport ? "exclamationmark.icloud" : "exclamationmark.triangle"
-                )
-            } description: {
-                Text(appError.isTransport
-                    ? "The server couldn’t be reached. Check your connection and try again."
-                    : appError.localizedDescription)
-            } actions: {
-                Button("Retry") {
-                    Task {
-                        await model.reload()
-                    }
-                }
+            FeatureErrorView(title: "Couldn’t Load Categories", appError: appError) {
+                Task { await model.reload() }
             }
         default:
             List {
                 if case .error(let appError) = model.viewState, !model.categories.isEmpty {
                     Section {
-                        Label(
-                            appError.isTransport ? "Service Unavailable" : appError.localizedDescription,
-                            systemImage: appError.isTransport ? "exclamationmark.icloud" : "exclamationmark.triangle"
-                        )
-                        .foregroundStyle(.orange)
+                        InlineErrorBanner(appError: appError)
                     }
                 }
 
@@ -145,6 +124,35 @@ struct CategoriesRootView: View {
                 }
             }
         )
+    }
+}
+
+/// Layout-accurate loading placeholder for the Categories list.
+///
+/// Reuses the real `CategoryRow` fed representative sample categories, then
+/// redacts and shimmers the whole list via `.skeleton`, so the redacted shapes
+/// line up with the loaded rows and the transition has no visible shift.
+private struct CategoriesSkeletonView: View {
+    private static let samples: [BudgetBuddyContracts.Category] = (0..<6).map { index in
+        BudgetBuddyContracts.Category(
+            id: UUID(),
+            name: "Category placeholder",
+            // Alternate budgeted/unbudgeted rows so the skeleton reserves space for
+            // both the amount and the "No limit" trailing label.
+            monthlyBudget: index.isMultiple(of: 2) ? 50_000 : nil
+        )
+    }
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(Self.samples) { category in
+                    CategoryRow(category: category, currencyCode: "USD", onEdit: {}, onDelete: {})
+                }
+            }
+        }
+        .appListStyle()
+        .skeleton(label: "Loading categories")
     }
 }
 
