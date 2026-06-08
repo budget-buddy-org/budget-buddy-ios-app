@@ -16,7 +16,6 @@ struct AmountHeaderView: View {
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var fontSize: CGFloat = 52
-    @State private var caretVisible = false
 
     var body: some View {
         let display = expression.display(locale: locale)
@@ -28,23 +27,7 @@ struct AmountHeaderView: View {
                 .lineLimit(1)
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.4)
-            caret
-                .opacity(isActive && caretVisible ? 1 : 0)
-                .animation(
-                    reduceMotion ? nil : .easeInOut(duration: 0.5).repeatForever(autoreverses: true),
-                    value: caretVisible
-                )
-                .task(id: isActive) {
-                    // Solid the moment focus arrives, then kick off the perpetual blink.
-                    // Honors Reduce Motion by leaving the caret steady.
-                    caretVisible = isActive
-                    guard isActive, !reduceMotion else { return }
-                    // Yield so the solid frame commits before the blink is armed; otherwise both
-                    // writes land in the same synchronous MainActor window and SwiftUI coalesces
-                    // them into a net false→false transition, so the animation never triggers.
-                    await Task.yield()
-                    caretVisible = false
-                }
+            blinkingCaret
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
@@ -65,6 +48,32 @@ struct AmountHeaderView: View {
             combined = amount
         }
         return combined.font(.system(size: fontSize, weight: .bold, design: .rounded))
+    }
+
+    /// The trailing caret. It shows only while the keypad is the active input, and blinks with the
+    /// system text-cursor cadence — a solid hold followed by a quick fade — rather than the
+    /// continuous pulse of a `repeatForever` animation. `phaseAnimator` drives the loop natively, so
+    /// there's no manual timer to keep in sync. Reduce Motion holds the caret steady.
+    @ViewBuilder
+    private var blinkingCaret: some View {
+        if isActive {
+            if reduceMotion {
+                caret
+            } else {
+                caret.phaseAnimator([true, false]) { view, visible in
+                    view.opacity(visible ? 1 : 0)
+                } animation: { visible in
+                    // Branch on the phase so each side holds before a quick fade — and hold the
+                    // visible state a touch longer than the hidden one, like the native caret which
+                    // sits on noticeably longer than off.
+                    visible
+                        ? .easeInOut(duration: 0.15).delay(0.35)   // hold blank, then fade in
+                        : .easeInOut(duration: 0.15).delay(0.5)    // hold solid, then fade out
+                }
+            }
+        } else {
+            caret.hidden()
+        }
     }
 
     private var caret: some View {
@@ -160,6 +169,7 @@ struct CalculatorKeypad: View {
                 backspaceButton
             }
         }
+        .frame(maxHeight: .infinity)
     }
 
     private func digit(_ value: Int) -> some View {
@@ -189,7 +199,7 @@ struct CalculatorKeypad: View {
         } label: {
             Image(systemName: "delete.left")
                 .font(.system(size: 24, weight: .regular))
-                .frame(maxWidth: .infinity, minHeight: 56)
+                .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity)
                 .contentShape(.rect)
         }
         .buttonStyle(DigitKeyStyle())
@@ -226,7 +236,7 @@ private struct KeyLabel: View {
     var body: some View {
         Text(verbatim: text)
             .font(.system(size: 28, weight: .regular, design: .rounded))
-            .frame(maxWidth: .infinity, minHeight: 56)
+            .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity)
             .contentShape(.rect)
     }
 }

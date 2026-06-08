@@ -24,6 +24,9 @@ struct TransactionEditorView: View {
     @State private var expression = MoneyExpression()
     @State private var activeInput: ActiveInput = .amount
     @State private var showDatePicker = false
+    /// System keyboard height, learned once the note's keyboard appears, used to size the keypad to
+    /// match. `nil` until then — the keypad uses its intrinsic height as a fallback.
+    @State private var keypadHeight: CGFloat?
     @FocusState private var isNoteFocused: Bool
 #else
     @State private var amountText = ""
@@ -147,18 +150,23 @@ struct TransactionEditorView: View {
                 .padding(.bottom, 8)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.systemGroupedBackground))
+        .trackingKeyboardHeight($keypadHeight)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 bottomActionBar
                 if activeInput == .amount {
                     CalculatorKeypad(expression: $expression)
+                        .frame(height: keypadHeight ?? Self.fallbackKeypadHeight)
                         .transition(.move(edge: .bottom))
                 }
             }
             .background(Color(.systemGroupedBackground))
             .animation(.snappy(duration: 0.25), value: activeInput)
         }
+        // Paint the grouped background behind *everything*, ignoring the keyboard safe area, so the
+        // system keyboard's rounded top corners reveal the same grey rather than the sheet's white
+        // base colour.
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
     }
 
     /// The big Revolut-style amount display. Tapping it makes the calculator keypad the active
@@ -237,17 +245,39 @@ struct TransactionEditorView: View {
         return model.categories.first { $0.id == id }?.name
     }
 
-    /// A compact, native-styled note field that sits just above the action bar.
+    /// A compact, native-styled note field that sits just above the action bar. A trailing clear
+    /// button mirrors the system search field: it appears only when there's text and wipes it on
+    /// tap, keeping the keyboard up.
     private var noteField: some View {
         @Bindable var model = model
+        let hasText = !model.editorDraft.description.isEmpty
         return TextField("Add a note", text: $model.editorDraft.description, axis: .vertical)
             .lineLimit(1...3)
             .focused($isNoteFocused)
             .textInputAutocapitalization(.sentences)
             .autocorrectionDisabled(false)
+            // Reserve space for the clear button so the text never reflows under it (the button
+            // lives in an overlay and so doesn't participate in layout itself).
+            .padding(.trailing, hasText ? 28 : 0)
+            .overlay(alignment: .trailing) {
+                if hasText {
+                    Button {
+                        model.editorDraft.description = ""
+                        isNoteFocused = true
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.body)
+                            .foregroundStyle(.tertiary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear note")
+                    .transition(.opacity)
+                }
+            }
+            .animation(.easeInOut(duration: 0.15), value: hasText)
             .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 14))
+            .padding(.vertical, 16)
+            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
     }
 
     /// Revolut-style bottom bar: a circular date button beside a full-width Save pill, sitting
@@ -292,6 +322,11 @@ struct TransactionEditorView: View {
 
     /// Shared height for the date button and Save pill (matched to the Revolut layout).
     private static let actionHeight: CGFloat = 60
+
+    /// Keypad height used until the system keyboard has appeared once and its real height is known.
+    /// Sized to a typical portrait keyboard so the keys never stretch into the empty sheet, and so
+    /// the first render already lines up closely with the keyboard it will be measured against.
+    private static let fallbackKeypadHeight: CGFloat = 300
 
     private var currencySymbol: String {
         Currency.find(code: model.editorDraft.currency)?.symbol ?? model.editorDraft.currency
