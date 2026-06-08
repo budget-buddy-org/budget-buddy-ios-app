@@ -19,6 +19,61 @@ struct ChartEmptyState: View {
     }
 }
 
+// MARK: - Loading skeleton
+
+/// Layout-accurate loading placeholder for the Charts screen.
+///
+/// Rebuilds the loaded scaffold — the summary-card grid plus several titled chart
+/// sections whose bodies are placeholder blocks sized like the real charts — then
+/// redacts and shimmers the whole thing via `.skeleton`. Chart bodies use plain
+/// shapes rather than feeding sample data into Swift Charts, keeping the skeleton
+/// cheap while preserving the layout so there's no shift into the loaded state.
+struct ChartsSkeletonView: View {
+    private let columns = [GridItem(.flexible()), GridItem(.flexible())]
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 24) {
+                GlassGroup(spacing: 12) {
+                    LazyVGrid(columns: columns, spacing: 12) {
+                        ForEach(["Income", "Expense", "Net", "Savings Rate"], id: \.self) { title in
+                            summaryCard(title)
+                        }
+                    }
+                }
+
+                chartCard(title: "Spending by Category", height: 220)
+                chartCard(title: "Income vs Expense", height: 200)
+                chartCard(title: "Net Balance Trend", height: 200)
+            }
+            .padding()
+        }
+        .skeleton(label: "Loading charts")
+    }
+
+    private func summaryCard(_ title: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text("$0,000")
+                .font(.title3.weight(.semibold))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .glassCard(cornerRadius: 12)
+    }
+
+    private func chartCard(title: String, height: CGFloat) -> some View {
+        ChartSection(title: title) {
+            RoundedRectangle(cornerRadius: 12)
+                .fill(.quaternary)
+                .frame(maxWidth: .infinity)
+                .frame(height: height)
+        }
+    }
+}
+
 // MARK: - Section wrapper
 
 struct ChartSection<Content: View>: View {

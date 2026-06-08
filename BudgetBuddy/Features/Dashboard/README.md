@@ -7,7 +7,11 @@ Financial summary screen for a selectable time range.
 | File | Purpose |
 |------|---------|
 | `DashboardFeatureModel.swift` | Owns `selectedRange`, `summary`, and `viewState`; calls `DashboardRepository.fetchSummary(in:)` |
-| `DashboardRootView.swift` | Root view; `TimeRangeMenu` toolbar, content switch on `viewState`, `SummaryTotalsRow`, `CategoryBreakdownRow`, `RecentTransactionRow` subviews. On a compact iPhone it also exposes a toolbar button that presents Charts as a sheet. |
+| `DashboardRootView.swift` | Root view; `TimeRangeMenu` toolbar, content switch on `viewState`, `SummaryTotalsRow`, `CategoryBreakdownRow`, `RecentTransactionRow` subviews, plus `DashboardSkeletonView` for the loading placeholder. On a compact iPhone it also exposes a toolbar button that presents Charts as a sheet. |
+
+## Loading placeholder
+
+While the first load for a range is in flight (`viewState == .idle` or `.loading` with no cached `summary`), the screen shows `DashboardSkeletonView` instead of a bare spinner. The skeleton reuses the real `SummaryTotalsRow`, `CategoryBreakdownRow`, and `RecentTransactionRow` views fed representative sample data, wrapped in `.redacted(reason: .placeholder)` with a `.shimmering()` sweep (see `BudgetBuddySharedUI/View+Shimmer.swift`). Because it mirrors the loaded layout, the hand-off to real data lands without a visible shift, and switching the `TimeRangeMenu` shows the skeleton rather than blanking the screen. The shimmer respects **Reduce Motion** (it falls back to a static redacted placeholder) and the container is non-interactive, exposed to VoiceOver as a single "Loading dashboard" element. Once a `summary` is cached, refreshes keep the existing data on screen with an inline error banner rather than reverting to the skeleton.
 
 ## Data flow
 

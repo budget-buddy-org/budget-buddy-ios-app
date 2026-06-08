@@ -28,11 +28,7 @@ struct TransactionDayList<Header: View>: View {
 
             if case .error(let appError) = model.viewState, !model.transactions.isEmpty {
                 Section {
-                    Label(
-                        appError.isTransport ? "Service Unavailable" : appError.localizedDescription,
-                        systemImage: appError.isTransport ? "exclamationmark.icloud" : "exclamationmark.triangle"
-                    )
-                    .foregroundStyle(.orange)
+                    InlineErrorBanner(appError: appError)
                 }
             }
 
@@ -142,6 +138,54 @@ struct TransactionDayList<Header: View>: View {
 extension TransactionDayList where Header == EmptyView {
     init(model: TransactionsFeatureModel) {
         self.init(model: model) { EmptyView() }
+    }
+}
+
+/// Layout-accurate loading placeholder for the date-grouped transaction list.
+///
+/// Reuses the real `TransactionRow` and the day-header layout fed representative
+/// sample values, then redacts and shimmers the whole list via `.skeleton`, so
+/// the redacted shapes match the loaded rows and the transition has no shift.
+struct TransactionsSkeletonView: View {
+    private static let dayCount = 2
+    private static let rowsPerDay = 4
+
+    private static let sampleTransaction = BudgetBuddyContracts.Transaction(
+        id: UUID(),
+        categoryId: UUID(),
+        amount: 12_000,
+        type: .expense,
+        currency: "USD",
+        date: Date(timeIntervalSinceNow: -86_400),
+        description: "Transaction placeholder"
+    )
+
+    var body: some View {
+        List {
+            ForEach(0..<Self.dayCount, id: \.self) { _ in
+                Section {
+                    ForEach(0..<Self.rowsPerDay, id: \.self) { _ in
+                        // Empty actions: the skeleton is non-interactive (`.allowsHitTesting(false)`).
+                        TransactionRow(
+                            transaction: Self.sampleTransaction,
+                            categoryName: "Category placeholder",
+                            onEdit: { /* non-interactive skeleton */ },
+                            onDelete: { /* non-interactive skeleton */ }
+                        )
+                    }
+                } header: {
+                    HStack {
+                        Text("Yesterday")
+                        Spacer()
+                        Text("+$000.00")
+                            .monospacedDigit()
+                    }
+                    .textCase(nil)
+                }
+            }
+        }
+        .appListStyle()
+        .skeleton(label: "Loading transactions")
     }
 }
 

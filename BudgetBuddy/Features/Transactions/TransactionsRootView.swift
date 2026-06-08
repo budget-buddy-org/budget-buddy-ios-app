@@ -72,13 +72,9 @@ struct TransactionsRootView: View {
     private var transactionsContent: some View {
         switch model.viewState {
         case .idle:
-            ContentUnavailableView {
-                ProgressView("Loading Transactions")
-            }
+            TransactionsSkeletonView()
         case .loading where model.transactions.isEmpty:
-            ContentUnavailableView {
-                ProgressView("Loading Transactions")
-            }
+            TransactionsSkeletonView()
         case .empty:
             ContentUnavailableView(
                 "No Transactions",
@@ -86,21 +82,8 @@ struct TransactionsRootView: View {
                 description: Text("Try adjusting your filters or add a new transaction.")
             )
         case .error(let appError) where model.transactions.isEmpty:
-            ContentUnavailableView {
-                Label(
-                    appError.isTransport ? "Service Unavailable" : "Couldn’t Load Transactions",
-                    systemImage: appError.isTransport ? "exclamationmark.icloud" : "exclamationmark.triangle"
-                )
-            } description: {
-                Text(appError.isTransport
-                    ? "The server couldn’t be reached. Check your connection and try again."
-                    : appError.localizedDescription)
-            } actions: {
-                Button("Retry") {
-                    Task {
-                        await model.reload()
-                    }
-                }
+            FeatureErrorView(title: "Couldn’t Load Transactions", appError: appError) {
+                Task { await model.reload() }
             }
         default:
             TransactionDayList(model: model) {

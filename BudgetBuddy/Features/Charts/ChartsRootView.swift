@@ -36,9 +36,7 @@ struct ChartsRootView: View {
     private var content: some View {
         switch model.state {
         case .idle, .loading:
-            ContentUnavailableView {
-                ProgressView("Loading Charts")
-            }
+            ChartsSkeletonView()
         case .empty:
             ContentUnavailableView(
                 "No Data",
@@ -46,15 +44,8 @@ struct ChartsRootView: View {
                 description: Text("Add transactions to see your charts.")
             )
         case .error(let error):
-            ContentUnavailableView {
-                Label(
-                    error.isTransport ? "Service Unavailable" : "Couldn’t Load Charts",
-                    systemImage: error.isTransport ? "exclamationmark.icloud" : "exclamationmark.triangle"
-                )
-            } description: {
-                Text(error.localizedDescription)
-            } actions: {
-                Button("Retry") { Task { await model.load() } }
+            FeatureErrorView(title: "Couldn’t Load Charts", appError: error) {
+                Task { await model.load() }
             }
         case .loaded:
             loadedContent
