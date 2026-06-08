@@ -130,7 +130,7 @@ final class CategoriesFeatureModel {
             Logger.ui.error("categories: reload error — \(error)")
             categories.removeAll()
             pageMeta = nil
-            viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
+            viewState = .error(.from(error))
         }
     }
 
@@ -156,7 +156,7 @@ final class CategoriesFeatureModel {
         } catch {
             Logger.ui.error("categories: loadMore error — \(error)")
             if case .loaded = viewState {
-                viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
+                viewState = .error(.from(error))
             }
         }
     }
@@ -180,7 +180,7 @@ final class CategoriesFeatureModel {
             originalEditorDraft = editorDraft
             presentedSheet = .editor(.edit(categoryId))
         } catch {
-            viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
+            viewState = .error(.from(error))
         }
 
         isSaving = false
@@ -218,7 +218,7 @@ final class CategoriesFeatureModel {
             categories = snapshot
             // Editor sheet isn't mounted for list-triggered deletes — route to viewState so
             // the inline banner shows it (restored snapshot is non-empty). See issue #83.
-            viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
+            viewState = .error(.from(error))
         }
     }
 

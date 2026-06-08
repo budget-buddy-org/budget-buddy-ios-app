@@ -21,6 +21,10 @@ nonisolated enum AppError: Error, LocalizedError, Sendable, Equatable {
 }
 
 extension AppError {
+    static func from(_ error: Error) -> AppError {
+        (error as? AppError) ?? .transport(error.localizedDescription)
+    }
+
     var isTransport: Bool {
         if case .transport = self { return true }
         return false
