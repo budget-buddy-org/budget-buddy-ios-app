@@ -79,11 +79,9 @@ struct DashboardRootView: View {
     @ViewBuilder
     private var dashboardContent: some View {
         switch model.viewState {
-        case .idle, 
+        case .idle,
                 .loading where model.summary == nil:
-            ContentUnavailableView {
-                ProgressView("Loading Dashboard")
-            }
+            DashboardSkeletonView()
         case .empty:
             ContentUnavailableView(
                 "No Transactions",
@@ -168,6 +166,79 @@ struct DashboardRootView: View {
             start: summary.interval?.start,
             end: summary.interval?.end
         ))
+    }
+}
+
+/// Layout-accurate loading placeholder for the Dashboard.
+///
+/// Renders the same section structure and row views as the loaded state, fed
+/// representative sample data, then redacts everything as placeholders and adds
+/// a shimmer on top. Reusing the real rows keeps the skeleton in lock-step with
+/// the loaded layout, so the transition from loading to data has no visible
+/// shift. The container is non-interactive and exposed to VoiceOver as a single
+/// "Loading dashboard" element.
+private struct DashboardSkeletonView: View {
+    private let summary = DashboardSummary.placeholder
+
+    var body: some View {
+        List {
+            Section("Summary") {
+                SummaryTotalsRow(summary: summary)
+            }
+
+            Section("By Category") {
+                ForEach(summary.breakdowns) { breakdown in
+                    CategoryBreakdownRow(breakdown: breakdown, currency: summary.currency) {}
+                }
+            }
+
+            Section("Recent Transactions") {
+                ForEach(summary.recentTransactions) { tx in
+                    RecentTransactionRow(transaction: tx)
+                }
+            }
+        }
+        .appListStyle()
+        .redacted(reason: .placeholder)
+        .shimmering()
+        .allowsHitTesting(false)
+        .accessibilityElement()
+        .accessibilityLabel("Loading dashboard")
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+}
+
+private extension DashboardSummary {
+    /// Representative sample used to size the redacted skeleton rows. Values are
+    /// arbitrary; only their rough shape (number of rows, presence of amounts)
+    /// matters once redacted.
+    static var placeholder: DashboardSummary {
+        let pastDate = Date(timeIntervalSinceNow: -86_400)
+        return DashboardSummary(
+            interval: nil,
+            totalExpense: 128_000,
+            totalIncome: 342_000,
+            currency: "USD",
+            breakdowns: (0..<4).map { _ in
+                CategoryBreakdown(
+                    categoryId: UUID(),
+                    categoryName: "Category placeholder",
+                    totalExpense: 42_000,
+                    totalIncome: 0
+                )
+            },
+            recentTransactions: (0..<5).map { _ in
+                RecentTransaction(
+                    id: UUID(),
+                    date: pastDate,
+                    description: "Transaction placeholder",
+                    amount: 12_000,
+                    type: .expense,
+                    currency: "USD",
+                    categoryName: "Category placeholder"
+                )
+            }
+        )
     }
 }
 
