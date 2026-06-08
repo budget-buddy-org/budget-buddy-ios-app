@@ -13,6 +13,7 @@ The app entry point and top-level coordination layer.
 | `AppDependencies.swift` | Value type carrying the result of a successful bootstrap (config, initial auth state) |
 | `RootCoordinator.swift` | Central coordinator: session state, tab selection, cross-feature navigation, connectivity monitor |
 | `RootView.swift` | Top-level view; switches between authenticated shell and sign-in based on `sessionState`; applies theme via `@AppStorage` |
+| `AppIntentHandoffStore.swift` | App-side staged handoff store with App Group primary storage and UserDefaults fallback |
 | `AppShellView.swift` | Authenticated shell: tab bar / sidebar navigation + offline banner overlay |
 | `LaunchScreenView.swift` | Shown during `bootstrapPhase == .launching` |
 | `SignInPlaceholderView.swift` | Shown when `sessionState == .signedOut` or `.sessionExpired` |
@@ -50,7 +51,9 @@ budgetbuddy://<host>
 |------|-----|--------|
 | `.dashboard` | `budgetbuddy://dashboard` | Switch to Dashboard tab |
 | `.transactions` | `budgetbuddy://transactions` | Switch to Transactions tab |
+| `.filteredTransactions` | `budgetbuddy://transactions?categoryId=<uuid>&range=<range>&type=<expense|income>` | Switch to Transactions tab and pre-apply filters |
 | `.addTransaction` | `budgetbuddy://add-transaction` | Switch to Transactions tab and open the Add Transaction sheet |
+| `.prefilledAddTransaction` | `budgetbuddy://add-transaction?categoryId=<uuid>&amount=<minorUnits>&type=<expense|income>&currency=<code>&date=<iso8601>&note=<text>` | Switch to Transactions tab and open a prefilled Add Transaction sheet |
 
 The OIDC auth callback (`budgetbuddy://auth/callback`) is handled separately by `ASWebAuthenticationSession` before `.onOpenURL` fires, so `DeepLink(url:)` returning `nil` for host `auth` causes no collision.
 
@@ -65,7 +68,14 @@ The OIDC auth callback (`budgetbuddy://auth/callback`) is handled separately by 
 }
 ```
 
-`RootCoordinator.handle(_:)` updates `selectedSection` immediately. For `.addTransaction` it also sets `pendingAddTransaction = true`. `TransactionsRootView` consumes this flag on appear via `coordinator.consumePendingAddTransaction()` — the same consume-once pattern used by `consumePendingTransactionsFilters()`.
+`RootCoordinator.handle(_:)` updates `selectedSection` immediately. It stages any pending dashboard range, transaction filters, or add-transaction prefill on the coordinator, then the destination screen consumes that state once on appearance.
+
+`TransactionsRootView` applies this in order:
+- pre-applied filters from `consumePendingTransactionsFilters()`
+- a prefilled create flow from `consumePendingAddTransactionPrefill()`
+- the plain quick-add flag from `consumePendingAddTransaction()`
+
+App Shortcuts and the Quick Add control stage app-opening work through `AppIntentHandoffStore`, and `RootView` consumes that staged handoff whenever the scene becomes active.
 
 ### Adding a new deep link destination
 

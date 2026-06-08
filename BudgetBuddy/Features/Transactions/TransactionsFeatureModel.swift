@@ -1,4 +1,5 @@
 import BudgetBuddyContracts
+import BudgetBuddyShared
 import FactoryKit
 import Foundation
 import Observation
@@ -272,16 +273,16 @@ final class TransactionsFeatureModel {
         await reload()
     }
 
-    func presentCreate() async {
+    func presentCreate(prefill: AddTransactionPrefill? = nil) async {
         await loadCategoriesIfNeeded()
         editorMode = .create
         editorDraft = TransactionDraft(
-            categoryId: nil,
-            amountMinorUnits: nil,
-            type: .expense,
-            currency: defaultCurrencyCode,
-            date: .now,
-            description: ""
+            categoryId: prefill?.categoryId,
+            amountMinorUnits: prefill?.amountMinorUnits,
+            type: prefill?.type.map { transactionType(from: $0) } ?? .expense,
+            currency: prefill?.normalizedCurrency(defaultCurrencyCode: defaultCurrencyCode) ?? defaultCurrencyCode,
+            date: prefill?.date ?? .now,
+            description: prefill?.normalizedNote ?? ""
         )
         originalEditorDraft = editorDraft
         editorErrorMessage = nil
@@ -504,5 +505,38 @@ final class TransactionsFeatureModel {
 
     private var defaultCurrencyCode: String {
         Locale.current.currency?.identifier ?? "USD"
+    }
+}
+
+extension TransactionsFeatureModel.Filters {
+    init(options: TransactionsLaunchOptions, calendar: Calendar = .current) {
+        let interval = options.timeRange?.interval(calendar: calendar)
+        self.init(
+            categoryId: options.categoryId,
+            start: interval?.start,
+            end: interval?.end,
+            type: options.type.map { transactionType(from: $0) }
+        )
+    }
+}
+
+private extension AddTransactionPrefill {
+    func normalizedCurrency(defaultCurrencyCode: String) -> String {
+        let trimmed = currency?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() ?? ""
+        return trimmed.isEmpty ? defaultCurrencyCode : trimmed
+    }
+
+    var normalizedNote: String? {
+        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
+private nonisolated func transactionType(from kind: TransactionKind) -> TransactionType {
+    switch kind {
+    case .expense:
+        .expense
+    case .income:
+        .income
     }
 }

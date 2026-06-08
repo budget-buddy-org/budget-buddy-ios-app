@@ -44,7 +44,9 @@ struct TransactionsRootView: View {
                 } else {
                     await model.loadIfNeeded()
                 }
-                if coordinator.consumePendingAddTransaction() {
+                if let prefill = coordinator.consumePendingAddTransactionPrefill() {
+                    await model.presentCreate(prefill: prefill)
+                } else if coordinator.consumePendingAddTransaction() {
                     await model.presentCreate()
                 }
             }

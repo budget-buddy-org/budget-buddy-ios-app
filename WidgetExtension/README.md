@@ -11,13 +11,14 @@ Home-screen widgets and a Control Center control for BudgetBuddy.
 | `MonthlyBalanceWidget.swift` | Small widget — net balance for the current month |
 | `SpendingSummaryWidget.swift` | Medium widget — income and expenses side by side |
 | `RecentTransactionsWidget.swift` | Medium + large widget — last 3 or 5 transactions |
-| `QuickAddControl.swift` | Control Center button — deep-links to the Add Transaction sheet |
+| `QuickAddControl.swift` | Control Center button — stages and opens the Add Transaction sheet |
 
 Shared files added to **both** the main app and `WidgetExtension` targets:
 
 | File | Location |
 |------|----------|
-| `DeepLink.swift` | `BudgetBuddy/App/` |
+| `DeepLink.swift` | `BudgetBuddyShared` |
+| `AppIntentHandoff.swift` | `BudgetBuddyShared` |
 | `WidgetSnapshot.swift` | `BudgetBuddy/Shared/` |
 | `WidgetSnapshotStore.swift` | `BudgetBuddy/Shared/` |
 | `TransactionAmountFormatter.swift` | `BudgetBuddy/SharedUI/` |
@@ -37,7 +38,7 @@ DashboardFeatureModel.reload()
 
 ### App Group
 
-Both targets share the App Group `group.org.BudgetBuddy.shared`. `WidgetSnapshotStore` reads and writes `widget-snapshot.json` inside the group container using `FileManager.containerURL(forSecurityApplicationGroupIdentifier:)`.
+Both targets share the App Group `group.org.BudgetBuddy.shared`. `WidgetSnapshotStore` reads and writes `widget-snapshot.json` inside the group container, and `AppGroupAppIntentHandoffStore` uses the same group for one-shot app-opening handoffs.
 
 ### Refresh policy
 
@@ -63,11 +64,11 @@ Lists the last 3 (medium) or 5 (large) transactions from `snapshot.recentTransac
 
 ### Quick Add (Control Center)
 
-A `ControlWidget` (iOS 18+ Control Center). Uses `ControlWidgetButton` with `OpenURLIntent(url: DeepLink.addTransaction.url)` to deep-link the app. The main app's `.onOpenURL` handler routes `budgetbuddy://add-transaction` to `RootCoordinator.handle(.addTransaction)`, which sets `pendingAddTransaction = true` and switches to the Transactions tab. `TransactionsRootView` consumes the flag on appear and calls `model.presentCreate()`.
+A `ControlWidget` (iOS 18+ Control Center). Uses `AppIntentControlConfiguration` with a widget-side `ControlConfigurationIntent` that stages `.addTransaction(AddTransactionPrefill())` in the shared App Group handoff store. `RootView` consumes that staged handoff through `RootCoordinator.consumeStagedAppIntentHandoffIfNeeded()`, which switches to the Transactions tab and sets `pendingAddTransaction = true`. `TransactionsRootView` consumes the flag on appear and calls `model.presentCreate()`.
 
 ## Key invariants
 
-1. **No FactoryKit** — the widget extension must not access `Container.shared`. All data passes through `WidgetSnapshotStore` (App Group JSON).
+1. **No FactoryKit** — the widget extension must not access `Container.shared`. Widget data passes through `WidgetSnapshotStore`, and control launch handoffs pass through `AppGroupAppIntentHandoffStore`.
 2. **No auth** — the extension has no Keychain entitlement. Never access `TokenStore` or `OIDCAuthCoordinator` from widget code.
 3. **Minor units** — amounts in `WidgetSnapshot` are `Int64` minor units. Always format via `TransactionAmountFormatter.string(fromMinorUnits:currencyCode:)`.
 4. **No BudgetBuddyContracts** — the contracts package must not link into the extension. Use only `WidgetSnapshot` types.
