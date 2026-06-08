@@ -108,25 +108,20 @@ final class TransactionsFeatureModel {
     private(set) var groupedTransactions: [TransactionDay] = []
 
     /// Future-dated transactions (those falling on a calendar day after today),
-    /// ordered soonest-first. These are surfaced together in a dedicated "Upcoming"
-    /// section pinned at the top of the list rather than interleaved into the
-    /// date-grouped history, so a scheduled charge never reads like a mis-sorted past one.
-    /// Soonest-first matches the "what's coming up next" mental model regardless of the
-    /// history's sort direction.
-    var upcomingTransactions: [BudgetBuddyContracts.Transaction] {
-        let todayStart = Calendar.current.startOfDay(for: .now)
-        return groupedTransactions
-            .filter { $0.id > todayStart }
-            .flatMap(\.transactions)
-            .sorted { $0.date < $1.date }
-    }
+    /// ordered soonest-first. Surfaced together in a dedicated "Upcoming" section pinned
+    /// at the top of the list rather than interleaved into the date-grouped history, so a
+    /// scheduled charge never reads like a mis-sorted past one. Soonest-first matches the
+    /// "what's coming up next" mental model regardless of the history's sort direction.
+    ///
+    /// Stored (not computed) and refreshed alongside `groupedTransactions` in
+    /// `rebuildGroupedTransactions()` so the view can read it repeatedly in one render pass
+    /// without re-running the filter/sort, and so it shares a single `todayStart` snapshot
+    /// with `pastDays` (no midnight split between the two).
+    private(set) var upcomingTransactions: [BudgetBuddyContracts.Transaction] = []
 
-    /// The date-grouped days that have already occurred (today and earlier) — the
-    /// history shown below the "Upcoming" section.
-    var pastDays: [TransactionDay] {
-        let todayStart = Calendar.current.startOfDay(for: .now)
-        return groupedTransactions.filter { $0.id <= todayStart }
-    }
+    /// The date-grouped days that have already occurred (today and earlier) — the history
+    /// shown below the "Upcoming" section. See `upcomingTransactions` for why it's stored.
+    private(set) var pastDays: [TransactionDay] = []
 
     private(set) var categories: [BudgetBuddyContracts.Category] = []
     private(set) var viewState: ViewState = .idle
@@ -474,6 +469,15 @@ final class TransactionsFeatureModel {
             days.append(TransactionDay(id: currentDay, transactions: bucket))
         }
         groupedTransactions = days
+
+        // Split into the pinned "Upcoming" group and the date-grouped history from a single
+        // `todayStart` snapshot so the two can't diverge across a midnight boundary.
+        let todayStart = calendar.startOfDay(for: .now)
+        upcomingTransactions = days
+            .filter { $0.id > todayStart }
+            .flatMap(\.transactions)
+            .sorted { $0.date < $1.date }
+        pastDays = days.filter { $0.id <= todayStart }
     }
 
     private var searchTask: Task<Void, Never>?

@@ -102,6 +102,8 @@ struct TransactionDayList<Header: View>: View {
     private var upcomingHeader: some View {
         Label("Upcoming", systemImage: "clock")
             .textCase(nil)
+            // Collapse to the title so VoiceOver doesn't also announce the decorative clock.
+            .accessibilityLabel(Text("Upcoming"))
     }
 
     private func dayHeader(_ day: TransactionsFeatureModel.TransactionDay) -> some View {
@@ -187,6 +189,7 @@ struct TransactionRow: View {
                         Label("Scheduled", systemImage: "clock")
                             .font(.rowSubtitle)
                             .foregroundStyle(.secondary)
+                            .accessibilityLabel(Text("Scheduled"))
                     }
                 }
 
@@ -238,6 +241,10 @@ struct TransactionRow: View {
     /// date that includes the year only when it differs from the current one.
     private func scheduledDateText(_ date: Date) -> String {
         let calendar = Calendar.current
+        // `upcomingTransactions` only holds days strictly after today, so "Today" can't
+        // currently reach here — guarded anyway for symmetry with `dayLabel` and to stay
+        // correct if the split logic ever changes.
+        if calendar.isDateInToday(date) { return String(localized: "Today") }
         if calendar.isDateInTomorrow(date) { return String(localized: "Tomorrow") }
         let isCurrentYear = calendar.isDate(date, equalTo: .now, toGranularity: .year)
         let format = isCurrentYear

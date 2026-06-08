@@ -119,6 +119,25 @@ struct TransactionsFeatureModelTests {
         #expect(model.pastDays.count == 2)
     }
 
+    @Test("multiple upcoming transactions on the same future day are ordered by time, soonest-first")
+    func upcomingSortsWithinSameFutureDay() async {
+        let today = Calendar.current.startOfDay(for: .now)
+        let futureDay = Calendar.current.date(byAdding: .day, value: 3, to: today)!
+        let morning = futureDay.addingTimeInterval(9 * 3600)
+        let evening = futureDay.addingTimeInterval(18 * 3600)
+
+        let earlier = makeTransaction(amount: 100, date: morning)
+        let later = makeTransaction(amount: 200, date: evening)
+        // Newest-first input (the list's default sort) so the same-day bucket is contiguous.
+        let items = [later, earlier, makeTransaction(amount: 300, date: today)]
+        let model = makeModel(transactionsRepo: FixedTransactionsRepo(items: items))
+
+        await model.reload()
+
+        // Both land in a single future-day group, then flatten soonest-first by time.
+        #expect(model.upcomingTransactions.map(\.id) == [earlier.id, later.id])
+    }
+
     @Test("upcomingTransactions is empty and pastDays covers everything when nothing is future-dated")
     func upcomingEmptyWhenNoFutureDates() async {
         let today = Calendar.current.startOfDay(for: .now)
