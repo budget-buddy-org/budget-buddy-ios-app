@@ -133,7 +133,8 @@ struct TransactionDayList<Header: View>: View {
         let calendar = Calendar.current
         if calendar.isDateInToday(date) { return Text("Today") }
         if calendar.isDateInYesterday(date) { return Text("Yesterday") }
-        if calendar.isDateInTomorrow(date) { return Text("Tomorrow") }
+        // No future-day cases here: future days are split out into the "Upcoming" section,
+        // so `dayHeader` only ever renders today-or-earlier groups.
         // Omit the year for dates in the current year; show it otherwise.
         let isCurrentYear = calendar.isDate(date, equalTo: .now, toGranularity: .year)
         let format = isCurrentYear
@@ -175,7 +176,15 @@ struct TransactionRow: View {
                             .foregroundStyle(.secondary)
                     }
                     if let scheduledDate {
+                        // Upcoming section: no per-day header, so the marker carries the date.
                         Label(scheduledDateText(scheduledDate), systemImage: "clock")
+                            .font(.rowSubtitle)
+                            .foregroundStyle(.secondary)
+                            .accessibilityLabel(Text("Scheduled, \(scheduledDateText(scheduledDate))"))
+                    } else if transaction.date > .now {
+                        // Scheduled later *today*: day-level grouping keeps it in the Today
+                        // section, so flag it inline (the header already conveys the day).
+                        Label("Scheduled", systemImage: "clock")
                             .font(.rowSubtitle)
                             .foregroundStyle(.secondary)
                     }
