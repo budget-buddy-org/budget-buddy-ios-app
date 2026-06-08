@@ -165,11 +165,12 @@ struct TransactionsSkeletonView: View {
             ForEach(0..<Self.dayCount, id: \.self) { _ in
                 Section {
                     ForEach(0..<Self.rowsPerDay, id: \.self) { _ in
+                        // Empty actions: the skeleton is non-interactive (`.allowsHitTesting(false)`).
                         TransactionRow(
                             transaction: Self.sampleTransaction,
                             categoryName: "Category placeholder",
-                            onEdit: {},
-                            onDelete: {}
+                            onEdit: { /* non-interactive skeleton */ },
+                            onDelete: { /* non-interactive skeleton */ }
                         )
                     }
                 } header: {

@@ -147,7 +147,13 @@ private struct CategoriesSkeletonView: View {
         List {
             Section {
                 ForEach(Self.samples) { category in
-                    CategoryRow(category: category, currencyCode: "USD", onEdit: {}, onDelete: {})
+                    // Empty actions: the skeleton is non-interactive (`.allowsHitTesting(false)`).
+                    CategoryRow(
+                        category: category,
+                        currencyCode: "USD",
+                        onEdit: { /* non-interactive skeleton */ },
+                        onDelete: { /* non-interactive skeleton */ }
+                    )
                 }
             }
         }

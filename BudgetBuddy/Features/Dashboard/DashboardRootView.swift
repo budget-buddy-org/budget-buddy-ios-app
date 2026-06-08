@@ -174,7 +174,8 @@ private struct DashboardSkeletonView: View {
 
             Section("By Category") {
                 ForEach(summary.breakdowns) { breakdown in
-                    CategoryBreakdownRow(breakdown: breakdown, currency: summary.currency) {}
+                    // Empty tap action: the skeleton is non-interactive (`.allowsHitTesting(false)`).
+                    CategoryBreakdownRow(breakdown: breakdown, currency: summary.currency) { /* non-interactive skeleton */ }
                 }
             }
 
