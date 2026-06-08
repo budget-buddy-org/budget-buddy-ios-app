@@ -219,12 +219,15 @@ private extension DashboardSummary {
             totalExpense: 128_000,
             totalIncome: 342_000,
             currency: "USD",
-            breakdowns: (0..<4).map { _ in
+            breakdowns: (0..<4).map { index in
+                // Alternate income-bearing rows so the skeleton also reserves
+                // space for the two-line amount layout that real categories with
+                // both expense and income render, avoiding a loaded-state shift.
                 CategoryBreakdown(
                     categoryId: UUID(),
                     categoryName: "Category placeholder",
                     totalExpense: 42_000,
-                    totalIncome: 0
+                    totalIncome: index.isMultiple(of: 2) ? 15_000 : 0
                 )
             },
             recentTransactions: (0..<5).map { _ in

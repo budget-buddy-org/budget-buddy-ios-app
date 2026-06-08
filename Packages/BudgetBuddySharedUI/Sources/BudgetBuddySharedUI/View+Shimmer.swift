@@ -32,8 +32,9 @@ private struct ShimmerModifier: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var phase: CGFloat = -bandWidth
 
-    /// Fraction of the view width covered by the highlight band.
-    private static let bandWidth: CGFloat = 0.8
+    /// Fraction of the view width covered by the highlight band. A narrow band
+    /// reads as a travelling sweep rather than a wide pulse.
+    private static let bandWidth: CGFloat = 0.35
 
     func body(content: Content) -> some View {
         if isActive && !reduceMotion {
@@ -41,9 +42,9 @@ private struct ShimmerModifier: ViewModifier {
                 .mask(
                     LinearGradient(
                         stops: [
-                            .init(color: .black.opacity(0.35), location: 0),
+                            .init(color: .black.opacity(0.2), location: 0),
                             .init(color: .black, location: 0.5),
-                            .init(color: .black.opacity(0.35), location: 1),
+                            .init(color: .black.opacity(0.2), location: 1),
                         ],
                         startPoint: UnitPoint(x: phase, y: 0.5),
                         endPoint: UnitPoint(x: phase + Self.bandWidth, y: 0.5)
@@ -53,6 +54,11 @@ private struct ShimmerModifier: ViewModifier {
                     withAnimation(.linear(duration: 1.25).repeatForever(autoreverses: false)) {
                         phase = 1
                     }
+                }
+                .onDisappear {
+                    // Reset so a re-appearance (scene return, navigation back)
+                    // restarts the sweep cleanly instead of resuming mid-band.
+                    phase = -Self.bandWidth
                 }
         } else {
             content
