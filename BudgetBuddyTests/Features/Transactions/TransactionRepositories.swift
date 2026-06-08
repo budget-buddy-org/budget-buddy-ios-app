@@ -127,6 +127,22 @@ final class MutableTransactionsRepo: TransactionsRepository, @unchecked Sendable
     func invalidatedQuery(from query: TransactionListQuery) -> TransactionListQuery { query }
 }
 
+/// Records the most recent `list()` query so tests can assert how the model built it
+/// (e.g. the default end-of-tomorrow cap). Returns an empty page.
+final class QueryCapturingTransactionsRepo: TransactionsRepository, @unchecked Sendable {
+    private(set) var lastQuery: TransactionListQuery?
+
+    func list(query: TransactionListQuery) async throws -> PaginatedTransactions {
+        lastQuery = query
+        return PaginatedTransactions(items: [], meta: PaginationMeta(page: query.page, size: query.size, total: 0))
+    }
+    func get(transactionID: UUID) async throws -> Transaction { throw AppError.transport("stub") }
+    func create(draft: TransactionDraft) async throws -> Transaction { throw AppError.transport("stub") }
+    func update(transactionID: UUID, draft: TransactionDraft) async throws -> Transaction { throw AppError.transport("stub") }
+    func delete(transactionID: UUID) async throws {}
+    func invalidatedQuery(from query: TransactionListQuery) -> TransactionListQuery { query }
+}
+
 /// Returns items on `list()` but throws on `delete()`.
 struct FailOnDeleteRepo: TransactionsRepository {
     let items: [Transaction]

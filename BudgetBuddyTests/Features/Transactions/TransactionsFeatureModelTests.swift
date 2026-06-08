@@ -90,41 +90,39 @@ struct TransactionsFeatureModelTests {
         #expect(model.groupedTransactions.first?.id == today)
     }
 
-    // MARK: - Upcoming / past split
+    // MARK: - Default end-of-tomorrow request cap
 
-    @Test("future-dated transactions are surfaced via upcomingTransactions, soonest-first")
-    func upcomingSplitsFutureDatesSoonestFirst() async {
-        let today = Calendar.current.startOfDay(for: .now)
-        let inTwoDays = Calendar.current.date(byAdding: .day, value: 2, to: today)!
-        let inFiveDays = Calendar.current.date(byAdding: .day, value: 5, to: today)!
-        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: today)!
-
-        let sooner = makeTransaction(amount: 100, date: inTwoDays)
-        let later = makeTransaction(amount: 200, date: inFiveDays)
-        // Newest-first input (the list's default sort) so day grouping is contiguous.
-        let items = [
-            later,
-            sooner,
-            makeTransaction(amount: 300, date: today),
-            makeTransaction(amount: 400, date: yesterday),
-        ]
-        let model = makeModel(transactionsRepo: FixedTransactionsRepo(items: items))
+    @Test("reload requests data capped at tomorrow when no explicit end filter is set")
+    func reloadCapsEndAtTomorrowByDefault() async {
+        let repo = QueryCapturingTransactionsRepo()
+        let model = makeModel(transactionsRepo: repo)
 
         await model.reload()
 
-        // Soonest-first regardless of the history's newest-first ordering.
-        #expect(model.upcomingTransactions.map(\.id) == [sooner.id, later.id])
-        // No future day leaks into the history section.
-        #expect(model.pastDays.allSatisfy { $0.id <= today })
-        #expect(model.pastDays.count == 2)
+        let expectedEnd = Calendar.current.date(
+            byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: .now)
+        )!
+        // Same calendar day as tomorrow (the repository formats `end` as a yyyy-MM-dd date).
+        #expect(repo.lastQuery?.end.map { Calendar.current.isDate($0, inSameDayAs: expectedEnd) } == true)
     }
 
-    @Test("multiple upcoming transactions on the same future day are ordered by time, soonest-first")
-    func upcomingSortsWithinSameFutureDay() async {
+    @Test("an explicit end filter is honored instead of the default tomorrow cap")
+    func explicitEndFilterOverridesDefaultCap() async {
+        let repo = QueryCapturingTransactionsRepo()
+        let model = makeModel(transactionsRepo: repo)
+        let lastWeek = Calendar.current.date(byAdding: .day, value: -7, to: .now)!
+
+        await model.showTransactions(with: .init(end: lastWeek))
+
+        #expect(repo.lastQuery?.end.map { Calendar.current.isDate($0, inSameDayAs: lastWeek) } == true)
+    }
+
+    @Test("tomorrow's transactions group into the newest day section, soonest-first within the day")
+    func tomorrowGroupsAsNewestDay() async {
         let today = Calendar.current.startOfDay(for: .now)
-        let futureDay = Calendar.current.date(byAdding: .day, value: 3, to: today)!
-        let morning = futureDay.addingTimeInterval(9 * 3600)
-        let evening = futureDay.addingTimeInterval(18 * 3600)
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: today)!
+        let morning = tomorrow.addingTimeInterval(9 * 3600)
+        let evening = tomorrow.addingTimeInterval(18 * 3600)
 
         let earlier = makeTransaction(amount: 100, date: morning)
         let later = makeTransaction(amount: 200, date: evening)
@@ -134,24 +132,10 @@ struct TransactionsFeatureModelTests {
 
         await model.reload()
 
-        // Both land in a single future-day group, then flatten soonest-first by time.
-        #expect(model.upcomingTransactions.map(\.id) == [earlier.id, later.id])
-    }
-
-    @Test("upcomingTransactions is empty and pastDays covers everything when nothing is future-dated")
-    func upcomingEmptyWhenNoFutureDates() async {
-        let today = Calendar.current.startOfDay(for: .now)
-        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: today)!
-        let items = [
-            makeTransaction(amount: 100, date: today),
-            makeTransaction(amount: 200, date: yesterday),
-        ]
-        let model = makeModel(transactionsRepo: FixedTransactionsRepo(items: items))
-
-        await model.reload()
-
-        #expect(model.upcomingTransactions.isEmpty)
-        #expect(model.pastDays.count == model.groupedTransactions.count)
+        // Tomorrow is the newest day group; today follows.
+        #expect(model.groupedTransactions.first?.id == tomorrow)
+        #expect(model.groupedTransactions.first?.transactions.map(\.id) == [later.id, earlier.id])
+        #expect(model.groupedTransactions.count == 2)
     }
 
     // MARK: - canLoadMore

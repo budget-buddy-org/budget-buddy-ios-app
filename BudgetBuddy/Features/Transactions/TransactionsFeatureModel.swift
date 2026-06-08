@@ -105,23 +105,12 @@ final class TransactionsFeatureModel {
     private let categoriesRepository: CategoriesRepository
 
     private(set) var transactions: [BudgetBuddyContracts.Transaction] = []
+
+    /// Transactions grouped into per-day sections, newest day first. The list request is
+    /// capped at end-of-tomorrow (see `listRequestQuery`), so the newest group is at most
+    /// tomorrow — the view simply labels that day's header "Tomorrow". No separate
+    /// future/past split is needed: anything dated beyond tomorrow never reaches the client.
     private(set) var groupedTransactions: [TransactionDay] = []
-
-    /// Future-dated transactions (those falling on a calendar day after today),
-    /// ordered soonest-first. Surfaced together in a dedicated "Upcoming" section pinned
-    /// at the top of the list rather than interleaved into the date-grouped history, so a
-    /// scheduled charge never reads like a mis-sorted past one. Soonest-first matches the
-    /// "what's coming up next" mental model regardless of the history's sort direction.
-    ///
-    /// Stored (not computed) and refreshed alongside `groupedTransactions` in
-    /// `rebuildGroupedTransactions()` so the view can read it repeatedly in one render pass
-    /// without re-running the filter/sort, and so it shares a single `todayStart` snapshot
-    /// with `pastDays` (no midnight split between the two).
-    private(set) var upcomingTransactions: [BudgetBuddyContracts.Transaction] = []
-
-    /// The date-grouped days that have already occurred (today and earlier) — the history
-    /// shown below the "Upcoming" section. See `upcomingTransactions` for why it's stored.
-    private(set) var pastDays: [TransactionDay] = []
 
     private(set) var categories: [BudgetBuddyContracts.Category] = []
     private(set) var viewState: ViewState = .idle
@@ -209,7 +198,7 @@ final class TransactionsFeatureModel {
         Logger.ui.debug("transactions: reload page=0")
         viewState = .loading
         do {
-            let page = try await transactionsRepository.list(query: currentQuery(page: 0))
+            let page = try await transactionsRepository.list(query: listRequestQuery(page: 0))
             applyReload(page)
             Logger.ui.debug("transactions: loaded \(page.items.count) items")
         } catch {
@@ -233,7 +222,7 @@ final class TransactionsFeatureModel {
         do {
             let nextPage = pageMeta.page + 1
             Logger.ui.debug("transactions: loadMore page=\(nextPage)")
-            let page = try await transactionsRepository.list(query: currentQuery(page: nextPage))
+            let page = try await transactionsRepository.list(query: listRequestQuery(page: nextPage))
             transactions.append(contentsOf: page.items)
             self.pageMeta = page.meta
             rebuildGroupedTransactions()
@@ -469,15 +458,6 @@ final class TransactionsFeatureModel {
             days.append(TransactionDay(id: currentDay, transactions: bucket))
         }
         groupedTransactions = days
-
-        // Split into the pinned "Upcoming" group and the date-grouped history from a single
-        // `todayStart` snapshot so the two can't diverge across a midnight boundary.
-        let todayStart = calendar.startOfDay(for: .now)
-        upcomingTransactions = days
-            .filter { $0.id > todayStart }
-            .flatMap(\.transactions)
-            .sorted { $0.date < $1.date }
-        pastDays = days.filter { $0.id <= todayStart }
     }
 
     private var searchTask: Task<Void, Never>?
@@ -516,6 +496,9 @@ final class TransactionsFeatureModel {
         }
     }
 
+    /// The query mirroring the user's active filters. Backs filter-state reconstruction
+    /// (`reloadAfterMutation`/`invalidatedQuery`) so the default end cap below never leaks
+    /// into the visible filter chips.
     private func currentQuery(page: Int) -> TransactionListQuery {
         TransactionListQuery(
             page: page,
@@ -527,6 +510,27 @@ final class TransactionsFeatureModel {
             type: activeFilters.type,
             sort: activeFilters.sort
         )
+    }
+
+    /// `currentQuery` with the default end-of-tomorrow upper bound applied when the user
+    /// hasn't picked an explicit end date. Capping the request at tomorrow keeps transactions
+    /// dated further out off the list entirely, so the view needs no special future handling —
+    /// the newest day group is at most tomorrow. Applied only at the network boundary (not in
+    /// `currentQuery`) so it stays out of `activeFilters` and the filter chips.
+    private func listRequestQuery(page: Int) -> TransactionListQuery {
+        var query = currentQuery(page: page)
+        if query.end == nil {
+            query.end = defaultEndDate
+        }
+        return query
+    }
+
+    /// Inclusive upper bound for the default list request: the start of tomorrow. The repository
+    /// formats `end` as a `yyyy-MM-dd` local date, so any instant tomorrow includes all of
+    /// tomorrow's transactions.
+    private var defaultEndDate: Date {
+        let calendar = Calendar.current
+        return calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: .now)) ?? .now
     }
 
     private var defaultCurrencyCode: String {
