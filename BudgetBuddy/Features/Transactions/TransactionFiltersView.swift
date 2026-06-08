@@ -50,11 +50,9 @@ struct TransactionFiltersView: View {
             }
             .navigationTitle("Filters")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        model.dismissSheet()
-                        dismiss()
-                    }
+                cancelToolbarItem {
+                    model.dismissSheet()
+                    dismiss()
                 }
 
                 ToolbarItem(placement: .destructiveAction) {

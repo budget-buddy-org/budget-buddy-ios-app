@@ -88,18 +88,9 @@ struct TransactionEditorView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
-            Button {
-                model.dismissSheet()
-                dismiss()
-            } label: {
-#if os(iOS)
-                Image(systemName: "xmark")
-#else
-                Text("Cancel")
-#endif
-            }
-            .accessibilityLabel("Cancel")
+        cancelToolbarItem {
+            model.dismissSheet()
+            dismiss()
         }
 #if !os(iOS)
         // On iOS the Save action lives in the bottom action bar (Revolut-style pill).
@@ -621,11 +612,9 @@ private struct NewCategorySheet: View {
             .formStyle(.grouped)
 #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        model.newCategoryName = ""
-                        dismiss()
-                    }
+                cancelToolbarItem {
+                    model.newCategoryName = ""
+                    dismiss()
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Create") {

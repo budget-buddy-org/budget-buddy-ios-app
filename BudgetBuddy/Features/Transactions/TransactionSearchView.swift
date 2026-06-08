@@ -8,16 +8,20 @@ struct TransactionSearchView: View {
     @Environment(RootCoordinator.self) private var coordinator
     @State private var model = TransactionsFeatureModel()
     @State private var searchText = ""
-    /// Drives the search field's presentation. Starts `false` and is flipped to `true` on
-    /// appear so the field becomes first responder (the keyboard shows) — initialising it
-    /// `true` presents the field without focusing it. Cancelling search flips it back to
-    /// `false`, which routes to the Transactions list.
+    /// Drives the search field's presentation. Flipped to `true` on appear to present the
+    /// search UI; cancelling search flips it back to `false`, which routes to the Transactions
+    /// list.
     @State private var isSearchPresented = false
+    /// Drives keyboard focus on the search field. `isPresented` only *presents* the bar — it
+    /// does not request first responder, so the keyboard wouldn't show on first appear. The
+    /// dedicated `.searchFocused(_:)` API is what brings the keyboard up.
+    @FocusState private var isSearchFieldFocused: Bool
 
     var body: some View {
         content
             .navigationTitle("Search")
             .searchable(text: $searchText, isPresented: $isSearchPresented, prompt: "Search transactions")
+            .searchFocused($isSearchFieldFocused)
             .accessibilityIdentifier(AID.Transactions.searchField)
             .onChange(of: searchText) { _, new in
                 if new.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -41,6 +45,24 @@ struct TransactionSearchView: View {
                 searchText = ""
                 model.clearSearch()
                 isSearchPresented = true
+            }
+            // Move first responder to the search field once it's presented. The field is
+            // installed into the responder chain asynchronously, so on the *first* open it
+            // isn't ready when `onAppear` runs and a lone focus request is silently dropped —
+            // the keyboard never appears. Re-assert focus across a short window so a request
+            // lands once the field exists. (A single set + early-return doesn't work: once the
+            // `@FocusState` is set it reads back `true` even while the field is still absent, so
+            // there's no reliable "did it take" signal to break on.) Keyed on `isSearchPresented`
+            // so it re-arms on every re-open.
+            // The field's responder install resolves within an iteration or two in practice; the
+            // 6 × 50 ms = 300 ms ceiling is a generous upper bound that still lands the focus on
+            // any device Apple ships iOS 26 on. Later iterations are harmless no-ops once focused.
+            .task(id: isSearchPresented) {
+                guard isSearchPresented else { return }
+                for _ in 0..<6 {
+                    try? await Task.sleep(for: .milliseconds(50))
+                    isSearchFieldFocused = true
+                }
             }
             .task { await model.prepareForSearch() }
             .transactionEditorAndDeletion(model: model)
