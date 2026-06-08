@@ -90,6 +90,51 @@ struct TransactionsFeatureModelTests {
         #expect(model.groupedTransactions.first?.id == today)
     }
 
+    // MARK: - Upcoming / past split
+
+    @Test("future-dated transactions are surfaced via upcomingTransactions, soonest-first")
+    func upcomingSplitsFutureDatesSoonestFirst() async {
+        let today = Calendar.current.startOfDay(for: .now)
+        let inTwoDays = Calendar.current.date(byAdding: .day, value: 2, to: today)!
+        let inFiveDays = Calendar.current.date(byAdding: .day, value: 5, to: today)!
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: today)!
+
+        let sooner = makeTransaction(amount: 100, date: inTwoDays)
+        let later = makeTransaction(amount: 200, date: inFiveDays)
+        // Newest-first input (the list's default sort) so day grouping is contiguous.
+        let items = [
+            later,
+            sooner,
+            makeTransaction(amount: 300, date: today),
+            makeTransaction(amount: 400, date: yesterday),
+        ]
+        let model = makeModel(transactionsRepo: FixedTransactionsRepo(items: items))
+
+        await model.reload()
+
+        // Soonest-first regardless of the history's newest-first ordering.
+        #expect(model.upcomingTransactions.map(\.id) == [sooner.id, later.id])
+        // No future day leaks into the history section.
+        #expect(model.pastDays.allSatisfy { $0.id <= today })
+        #expect(model.pastDays.count == 2)
+    }
+
+    @Test("upcomingTransactions is empty and pastDays covers everything when nothing is future-dated")
+    func upcomingEmptyWhenNoFutureDates() async {
+        let today = Calendar.current.startOfDay(for: .now)
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: today)!
+        let items = [
+            makeTransaction(amount: 100, date: today),
+            makeTransaction(amount: 200, date: yesterday),
+        ]
+        let model = makeModel(transactionsRepo: FixedTransactionsRepo(items: items))
+
+        await model.reload()
+
+        #expect(model.upcomingTransactions.isEmpty)
+        #expect(model.pastDays.count == model.groupedTransactions.count)
+    }
+
     // MARK: - canLoadMore
 
     @Test("canLoadMore is false when pageMeta is nil (before first load)")

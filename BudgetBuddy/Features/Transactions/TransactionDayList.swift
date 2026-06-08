@@ -30,19 +30,23 @@ struct TransactionDayList<Header: View>: View {
                 }
             }
 
-            ForEach(model.groupedTransactions) { day in
+            if !model.upcomingTransactions.isEmpty {
+                Section {
+                    ForEach(model.upcomingTransactions) { transaction in
+                        transactionRow(transaction, scheduledDate: transaction.date)
+                    }
+                } header: {
+                    upcomingHeader
+                }
+                // Stable identity for the pinned scheduled group so `List` doesn't diff it
+                // positionally against the history sections below (see issue #73).
+                .id("upcoming")
+            }
+
+            ForEach(model.pastDays) { day in
                 Section {
                     ForEach(day.transactions) { transaction in
-                        TransactionRow(
-                            transaction: transaction,
-                            categoryName: model.categoryName(for: transaction),
-                            onEdit: {
-                                Task { await model.presentEdit(transactionID: transaction.id) }
-                            },
-                            onDelete: {
-                                model.requestDelete(transactionID: transaction.id)
-                            }
-                        )
+                        transactionRow(transaction)
                     }
                 } header: {
                     dayHeader(day)
@@ -72,6 +76,32 @@ struct TransactionDayList<Header: View>: View {
                 Task { await model.loadMore() }
             }
         }
+    }
+
+    /// Builds a row, optionally tagged with its scheduled date when it lives in the
+    /// "Upcoming" section (where there are no per-day headers to convey the date).
+    private func transactionRow(
+        _ transaction: BudgetBuddyContracts.Transaction,
+        scheduledDate: Date? = nil
+    ) -> some View {
+        TransactionRow(
+            transaction: transaction,
+            categoryName: model.categoryName(for: transaction),
+            scheduledDate: scheduledDate,
+            onEdit: {
+                Task { await model.presentEdit(transactionID: transaction.id) }
+            },
+            onDelete: {
+                model.requestDelete(transactionID: transaction.id)
+            }
+        )
+    }
+
+    /// Header for the pinned scheduled group. A calm clock glyph stands in for the old
+    /// per-row orange "Scheduled" badge; the grouping itself now carries the meaning.
+    private var upcomingHeader: some View {
+        Label("Upcoming", systemImage: "clock")
+            .textCase(nil)
     }
 
     private func dayHeader(_ day: TransactionsFeatureModel.TransactionDay) -> some View {
@@ -123,6 +153,10 @@ extension TransactionDayList where Header == EmptyView {
 struct TransactionRow: View {
     let transaction: BudgetBuddyContracts.Transaction
     let categoryName: String?
+    /// When set, the row sits in the "Upcoming" section: show its date inline (the
+    /// section has no per-day header) with a subtle clock glyph instead of the old
+    /// orange "Scheduled" badge.
+    var scheduledDate: Date?
     let onEdit: () -> Void
     let onDelete: () -> Void
 
@@ -140,8 +174,10 @@ struct TransactionRow: View {
                             .font(.rowSubtitle)
                             .foregroundStyle(.secondary)
                     }
-                    if transaction.date > .now {
-                        ScheduledBadge()
+                    if let scheduledDate {
+                        Label(scheduledDateText(scheduledDate), systemImage: "clock")
+                            .font(.rowSubtitle)
+                            .foregroundStyle(.secondary)
                     }
                 }
 
@@ -187,5 +223,17 @@ struct TransactionRow: View {
             fromMinorUnits: transaction.amount,
             currencyCode: transaction.currency
         )
+    }
+
+    /// Relative-where-possible date for a scheduled row: "Tomorrow", else an abbreviated
+    /// date that includes the year only when it differs from the current one.
+    private func scheduledDateText(_ date: Date) -> String {
+        let calendar = Calendar.current
+        if calendar.isDateInTomorrow(date) { return String(localized: "Tomorrow") }
+        let isCurrentYear = calendar.isDate(date, equalTo: .now, toGranularity: .year)
+        let format = isCurrentYear
+            ? Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.abbreviated)
+            : Date.FormatStyle.dateTime.day().month(.abbreviated).year()
+        return date.formatted(format)
     }
 }

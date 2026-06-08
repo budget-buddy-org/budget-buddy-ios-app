@@ -106,6 +106,28 @@ final class TransactionsFeatureModel {
 
     private(set) var transactions: [BudgetBuddyContracts.Transaction] = []
     private(set) var groupedTransactions: [TransactionDay] = []
+
+    /// Future-dated transactions (those falling on a calendar day after today),
+    /// ordered soonest-first. These are surfaced together in a dedicated "Upcoming"
+    /// section pinned at the top of the list rather than interleaved into the
+    /// date-grouped history, so a scheduled charge never reads like a mis-sorted past one.
+    /// Soonest-first matches the "what's coming up next" mental model regardless of the
+    /// history's sort direction.
+    var upcomingTransactions: [BudgetBuddyContracts.Transaction] {
+        let todayStart = Calendar.current.startOfDay(for: .now)
+        return groupedTransactions
+            .filter { $0.id > todayStart }
+            .flatMap(\.transactions)
+            .sorted { $0.date < $1.date }
+    }
+
+    /// The date-grouped days that have already occurred (today and earlier) — the
+    /// history shown below the "Upcoming" section.
+    var pastDays: [TransactionDay] {
+        let todayStart = Calendar.current.startOfDay(for: .now)
+        return groupedTransactions.filter { $0.id <= todayStart }
+    }
+
     private(set) var categories: [BudgetBuddyContracts.Category] = []
     private(set) var viewState: ViewState = .idle
     private(set) var isRefreshing = false
