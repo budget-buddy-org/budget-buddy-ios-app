@@ -49,7 +49,7 @@ nonisolated struct TransactionDraft: Sendable, Equatable {
     }
 }
 
-extension TransactionDraft {
+nonisolated extension TransactionDraft {
     var trimmedCurrency: String {
         currency.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
     }
