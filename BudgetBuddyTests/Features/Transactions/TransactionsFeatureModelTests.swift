@@ -114,7 +114,7 @@ struct TransactionsFeatureModelTests {
 
     // MARK: - Delete with snapshot rollback
 
-    @Test("confirmDelete restores the snapshot and sets editorErrorMessage when delete fails")
+    @Test("confirmDelete restores the snapshot and surfaces the error via viewState when delete fails")
     func deleteRollbackOnFailure() async {
         let items = [
             makeTransaction(amount: 100, date: .now),
@@ -129,7 +129,30 @@ struct TransactionsFeatureModelTests {
         await model.confirmDelete(transactionID: targetId)
 
         #expect(model.transactions.count == countBefore, "Snapshot should be restored after a failed delete")
-        #expect(model.editorErrorMessage != nil, "An error message should be set after a failed delete")
+        // The delete is triggered from the list, where the editor sheet is not mounted, so the
+        // failure must surface via `viewState` (the inline list banner) rather than the orphaned
+        // `editorErrorMessage`. See issue #83.
+        #expect(
+            model.viewState == .error(.transport("Simulated delete failure")),
+            "A failed list-triggered delete should set viewState to .error so the inline banner renders"
+        )
+    }
+
+    @Test("confirmDelete on the last remaining transaction surfaces .error, not .loading or .empty")
+    func deleteLastItemRollbackOnFailure() async {
+        let sole = makeTransaction(amount: 100, date: .now)
+        let model = makeModel(transactionsRepo: FailOnDeleteRepo(items: [sole]))
+
+        await model.reload()
+
+        await model.confirmDelete(transactionID: sole.id)
+
+        // Optimistically removing the only row empties the list (viewState → .loading); the
+        // restored snapshot must bring it back and land on .error so the inline banner — not
+        // the empty/loading state — renders.
+        #expect(model.transactions.count == 1, "The sole transaction should be restored after a failed delete")
+        #expect(model.groupedTransactions.count == 1)
+        #expect(model.viewState == .error(.transport("Simulated delete failure")))
     }
 
     @Test("deleting a day's only transaction drops that day group and keeps the other day (issue #73)")

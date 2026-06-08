@@ -54,7 +54,7 @@ final class DashboardFeatureModel {
         } catch {
             Logger.ui.error("dashboard: reload error — \(error)")
             summary = nil
-            viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
+            viewState = .error(.from(error))
         }
     }
 

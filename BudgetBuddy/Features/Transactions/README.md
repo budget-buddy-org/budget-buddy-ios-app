@@ -19,7 +19,7 @@ Paginated transaction list with full CRUD and filter support.
 
 **Filters:** `activeFilters` drives every `list` query. `draftFilters` are mutated in `TransactionFiltersView` and committed by `applyFilters()`. Filter state is also set externally by `RootCoordinator` (dashboard drill-down) via `consumePendingTransactionsFilters()`.
 
-**Optimistic delete:** The transaction is removed from the list immediately. If the DELETE call fails, the snapshot is restored and an error is shown in the list header.
+**Optimistic delete:** The transaction is removed from the list immediately. If the DELETE call fails, the snapshot is restored and the failure is surfaced via `viewState = .error(appError)`, which renders the list's inline error banner. (It is **not** written to `editorErrorMessage` — the editor sheet isn't mounted for a list-triggered delete, so that message would be silently discarded; see issue #83.)
 
 **Date grouping:** `rebuildGroupedTransactions()` buckets transactions into per-day `TransactionDay` groups (each with a net total). `TransactionDayList` renders one `List` `Section` per day and **must** pin an explicit `.id(day.id)` on each section — otherwise `List` diffs the `ForEach`-generated sections positionally and leaves a stale (ghost) header behind when a delete removes a day or changes a day's total (issue #73).
 

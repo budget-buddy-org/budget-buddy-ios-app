@@ -198,7 +198,7 @@ final class TransactionsFeatureModel {
             Logger.ui.error("transactions: reload error — \(error)")
             transactions.removeAll()
             pageMeta = nil
-            viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
+            viewState = .error(.from(error))
         }
     }
 
@@ -222,7 +222,7 @@ final class TransactionsFeatureModel {
         } catch {
             Logger.ui.error("transactions: loadMore error — \(error)")
             if case .loaded = viewState {
-                viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
+                viewState = .error(.from(error))
             }
         }
     }
@@ -300,7 +300,7 @@ final class TransactionsFeatureModel {
             originalEditorDraft = editorDraft
             presentedSheet = .editor(.edit(transactionID))
         } catch {
-            viewState = .error((error as? AppError) ?? .transport(error.localizedDescription))
+            viewState = .error(.from(error))
         }
 
         isSaving = false
@@ -355,8 +355,9 @@ final class TransactionsFeatureModel {
             Logger.ui.error("transactions: delete error — \(error)")
             transactions = snapshot
             rebuildGroupedTransactions()
-            viewState = snapshot.isEmpty ? .empty : .loaded
-            editorErrorMessage = error.localizedDescription
+            // Editor sheet isn't mounted for list-triggered deletes — route to viewState so
+            // the inline banner shows it (restored snapshot is non-empty). See issue #83.
+            viewState = .error(.from(error))
         }
     }
 
