@@ -11,6 +11,12 @@ struct TransactionDayList<Header: View>: View {
     let model: TransactionsFeatureModel
     @ViewBuilder var header: Header
 
+    /// Gap between the clock glyph and "Tomorrow" in the section header. The default `Label`
+    /// spacing reads too wide against a section title, so we tighten it via the iOS 26
+    /// `labelIconToTitleSpacing` API; `@ScaledMetric` keeps the gap proportional as Dynamic
+    /// Type grows.
+    @ScaledMetric(relativeTo: .subheadline) private var headerIconSpacing: CGFloat = 6
+
     init(model: TransactionsFeatureModel, @ViewBuilder header: () -> Header) {
         self.model = model
         self.header = header()
@@ -33,16 +39,7 @@ struct TransactionDayList<Header: View>: View {
             ForEach(model.groupedTransactions) { day in
                 Section {
                     ForEach(day.transactions) { transaction in
-                        TransactionRow(
-                            transaction: transaction,
-                            categoryName: model.categoryName(for: transaction),
-                            onEdit: {
-                                Task { await model.presentEdit(transactionID: transaction.id) }
-                            },
-                            onDelete: {
-                                model.requestDelete(transactionID: transaction.id)
-                            }
-                        )
+                        transactionRow(transaction)
                     }
                 } header: {
                     dayHeader(day)
@@ -74,9 +71,22 @@ struct TransactionDayList<Header: View>: View {
         }
     }
 
+    private func transactionRow(_ transaction: BudgetBuddyContracts.Transaction) -> some View {
+        TransactionRow(
+            transaction: transaction,
+            categoryName: model.categoryName(for: transaction),
+            onEdit: {
+                Task { await model.presentEdit(transactionID: transaction.id) }
+            },
+            onDelete: {
+                model.requestDelete(transactionID: transaction.id)
+            }
+        )
+    }
+
     private func dayHeader(_ day: TransactionsFeatureModel.TransactionDay) -> some View {
         HStack {
-            dayLabel(day.id)
+            dayLabelView(day.id)
             Spacer()
             if let currency = day.currency {
                 Text(dayNetLabel(net: day.net, currencyCode: currency))
@@ -87,6 +97,20 @@ struct TransactionDayList<Header: View>: View {
         }
         .textCase(nil)
         .accessibilityElement(children: .combine)
+    }
+
+    /// The leading label for a day section. Tomorrow's group (the newest the capped request
+    /// can return) gets a clock glyph + "Tomorrow" to flag that it hasn't happened yet; all
+    /// other days render a plain relative/absolute date. `Label` exposes only its title to
+    /// VoiceOver, so the decorative clock isn't announced when the header is combined.
+    @ViewBuilder
+    private func dayLabelView(_ date: Date) -> some View {
+        if Calendar.current.isDateInTomorrow(date) {
+            Label("Tomorrow", systemImage: "clock")
+                .labelIconToTitleSpacing(headerIconSpacing)
+        } else {
+            dayLabel(date)
+        }
     }
 
     /// Day net total. Positive nets get an explicit `+`; the currency formatter already
@@ -103,7 +127,8 @@ struct TransactionDayList<Header: View>: View {
         let calendar = Calendar.current
         if calendar.isDateInToday(date) { return Text("Today") }
         if calendar.isDateInYesterday(date) { return Text("Yesterday") }
-        if calendar.isDateInTomorrow(date) { return Text("Tomorrow") }
+        // No future-day cases here: `dayLabelView` intercepts tomorrow (the newest the capped
+        // request returns), so this only ever formats today-or-earlier dates.
         // Omit the year for dates in the current year; show it otherwise.
         let isCurrentYear = calendar.isDate(date, equalTo: .now, toGranularity: .year)
         let format = isCurrentYear
@@ -140,8 +165,14 @@ struct TransactionRow: View {
                             .font(.rowSubtitle)
                             .foregroundStyle(.secondary)
                     }
-                    if transaction.date > .now {
-                        ScheduledBadge()
+                    if transaction.date > .now, Calendar.current.isDateInToday(transaction.date) {
+                        // Scheduled later *today*: the Today header doesn't convey that, so flag
+                        // it inline. Tomorrow's rows skip this — their "Tomorrow" header already
+                        // names the day, and nothing dated further out reaches the list.
+                        Label("Scheduled", systemImage: "clock")
+                            .font(.rowSubtitle)
+                            .foregroundStyle(.secondary)
+                            .accessibilityLabel(Text("Scheduled"))
                     }
                 }
 

@@ -90,6 +90,54 @@ struct TransactionsFeatureModelTests {
         #expect(model.groupedTransactions.first?.id == today)
     }
 
+    // MARK: - Default end-of-tomorrow request cap
+
+    @Test("reload requests data capped at tomorrow when no explicit end filter is set")
+    func reloadCapsEndAtTomorrowByDefault() async {
+        let repo = QueryCapturingTransactionsRepo()
+        let model = makeModel(transactionsRepo: repo)
+
+        await model.reload()
+
+        let expectedEnd = Calendar.current.date(
+            byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: .now)
+        )!
+        // Same calendar day as tomorrow (the repository formats `end` as a yyyy-MM-dd date).
+        #expect(repo.lastQuery?.end.map { Calendar.current.isDate($0, inSameDayAs: expectedEnd) } == true)
+    }
+
+    @Test("an explicit end filter is honored instead of the default tomorrow cap")
+    func explicitEndFilterOverridesDefaultCap() async {
+        let repo = QueryCapturingTransactionsRepo()
+        let model = makeModel(transactionsRepo: repo)
+        let lastWeek = Calendar.current.date(byAdding: .day, value: -7, to: .now)!
+
+        await model.showTransactions(with: .init(end: lastWeek))
+
+        #expect(repo.lastQuery?.end.map { Calendar.current.isDate($0, inSameDayAs: lastWeek) } == true)
+    }
+
+    @Test("tomorrow's transactions group into the newest day section, soonest-first within the day")
+    func tomorrowGroupsAsNewestDay() async {
+        let today = Calendar.current.startOfDay(for: .now)
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: today)!
+        let morning = tomorrow.addingTimeInterval(9 * 3600)
+        let evening = tomorrow.addingTimeInterval(18 * 3600)
+
+        let earlier = makeTransaction(amount: 100, date: morning)
+        let later = makeTransaction(amount: 200, date: evening)
+        // Newest-first input (the list's default sort) so the same-day bucket is contiguous.
+        let items = [later, earlier, makeTransaction(amount: 300, date: today)]
+        let model = makeModel(transactionsRepo: FixedTransactionsRepo(items: items))
+
+        await model.reload()
+
+        // Tomorrow is the newest day group; today follows.
+        #expect(model.groupedTransactions.first?.id == tomorrow)
+        #expect(model.groupedTransactions.first?.transactions.map(\.id) == [later.id, earlier.id])
+        #expect(model.groupedTransactions.count == 2)
+    }
+
     // MARK: - canLoadMore
 
     @Test("canLoadMore is false when pageMeta is nil (before first load)")
