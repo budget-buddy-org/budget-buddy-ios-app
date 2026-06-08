@@ -13,6 +13,8 @@ BudgetBuddy/
 ├── Packages/               # Swift Package Manager modules
 │   ├── BudgetBuddyShared/            # Shared domain logic for app and widgets
 │   │   └── Sources/BudgetBuddyShared/
+│   │       ├── AppIntentHandoff.swift
+│   │       ├── AppLaunchPayloads.swift
 │   │       ├── DeepLink.swift
 │   │       ├── TimeRange.swift
 │   │       ├── WidgetSnapshot.swift
@@ -33,6 +35,7 @@ BudgetBuddy/
 │           └── FeaturePlaceholderView.swift
 ├── BudgetBuddy/            # Main app target
 │   ├── App/                # Entry point, root coordinator, bootstrap wiring
+│   ├── AppIntents/         # App Intents, app entities, shortcuts provider, intent helpers
 │   ├── Features/           # One folder per product area (planned: extract to packages)
 │   │   ├── Dashboard/
 │   │   ├── Transactions/
@@ -142,9 +145,9 @@ Repositories are the only entry point into the API from feature code. They own:
 
 ### BudgetBuddyShared
 - **Purpose**: Shared domain logic used by both main app and `WidgetExtension`
-- **Contents**: `DeepLink`, `TimeRange`, `WidgetSnapshot`, `WidgetSnapshotStore`, `TransactionAmountFormatter`
+- **Contents**: `AppIntentHandoff`, `AppLaunchPayloads`, `DeepLink`, `TimeRange`, `WidgetSnapshot`, `WidgetSnapshotStore`, `TransactionAmountFormatter`
 - **Dependencies**: None (intentionally minimal)
-- **Why**: `WidgetExtension` cannot link the main app, auth services, or contracts. All widget data passes through `WidgetSnapshotStore` (App Group JSON).
+- **Why**: `WidgetExtension` cannot link the main app, auth services, or contracts. All widget data passes through `WidgetSnapshotStore` (App Group JSON), and shared app-launch payloads keep deep-link transport contract-independent.
 
 ### BudgetBuddySharedUI
 - **Purpose**: Reusable SwiftUI components, design tokens, and contract-driven validation

@@ -84,6 +84,13 @@
 			);
 			target = 651A15C52FA65EA200073BC5 /* BudgetBuddy */;
 		};
+		6594B8AD2FD5A12C00B0277D /* Exceptions for "WidgetExtension" folder in "BudgetBuddy" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				QuickAddControl.swift,
+			);
+			target = 651A15C52FA65EA200073BC5 /* BudgetBuddy */;
+		};
 		65F1AEA92FD4960C00B52A79 /* Exceptions for "WidgetExtension" folder in "WidgetExtensionExtension" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -135,6 +142,7 @@
 		65F1AE982FD4960B00B52A79 /* WidgetExtension */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
+				6594B8AD2FD5A12C00B0277D /* Exceptions for "WidgetExtension" folder in "BudgetBuddy" target */,
 				65F1AEA92FD4960C00B52A79 /* Exceptions for "WidgetExtension" folder in "WidgetExtensionExtension" target */,
 			);
 			path = WidgetExtension;

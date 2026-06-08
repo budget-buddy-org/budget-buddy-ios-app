@@ -2,7 +2,7 @@ import AppIntents
 import Foundation
 
 /// A selectable time period, shared by the Dashboard, Charts, and widget configuration.
-public enum TimeRange: String, CaseIterable, Identifiable, Sendable {
+public enum TimeRange: String, CaseIterable, Identifiable, Sendable, Codable {
     case thisMonth
     case lastMonth
     case threeMonths

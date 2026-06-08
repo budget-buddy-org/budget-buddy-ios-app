@@ -84,6 +84,7 @@ final class RootCoordinator {
     private let runtimeEnvironmentStore: RuntimeEnvironmentStore
     private let categoriesRepository: CategoriesRepository
     private let transactionsRepository: TransactionsRepository
+    private let appIntentHandoffStore: AppIntentHandoffStoring
     let connectivityMonitor: ConnectivityMonitor
 
     private(set) var bootstrapPhase: BootstrapPhase = .launching
@@ -92,6 +93,7 @@ final class RootCoordinator {
     var selectedSection: AppSection = .dashboard
     var isPresentingSettings = false
     private(set) var pendingAddTransaction = false
+    private(set) var pendingAddTransactionPrefill: AddTransactionPrefill?
     private(set) var pendingDashboardRange: TimeRange? = nil
     private(set) var categoriesDiagnostics: DiagnosticsState = .idle
     private(set) var transactionsDiagnostics: DiagnosticsState = .idle
@@ -110,6 +112,7 @@ final class RootCoordinator {
         runtimeEnvironmentStore: RuntimeEnvironmentStore? = nil,
         categoriesRepository: CategoriesRepository? = nil,
         transactionsRepository: TransactionsRepository? = nil,
+        appIntentHandoffStore: AppIntentHandoffStoring? = nil,
         connectivityMonitor: ConnectivityMonitor? = nil
     ) {
         self.bootstrapper = bootstrapper ?? AppBootstrapper()
@@ -117,6 +120,7 @@ final class RootCoordinator {
         self.runtimeEnvironmentStore = runtimeEnvironmentStore ?? Container.shared.runtimeEnvironmentStore()
         self.categoriesRepository = categoriesRepository ?? Container.shared.categoriesRepository()
         self.transactionsRepository = transactionsRepository ?? Container.shared.transactionsRepository()
+        self.appIntentHandoffStore = appIntentHandoffStore ?? UserDefaultsAppIntentHandoffStore()
         self.connectivityMonitor = connectivityMonitor ?? Container.shared.connectivityMonitor()
     }
 
@@ -216,15 +220,23 @@ final class RootCoordinator {
     }
 
     func handle(_ link: DeepLink) {
+        clearPendingNavigationState()
+
         switch link {
         case .dashboard(let range):
             selectedSection = .dashboard
             pendingDashboardRange = range
         case .transactions:
             selectedSection = .transactions
+        case .filteredTransactions(let options):
+            pendingTransactionsFilters = TransactionsFeatureModel.Filters(options: options)
+            selectedSection = .transactions
         case .addTransaction:
             selectedSection = .transactions
             pendingAddTransaction = true
+        case .prefilledAddTransaction(let prefill):
+            selectedSection = .transactions
+            pendingAddTransactionPrefill = prefill
         }
     }
 
@@ -238,7 +250,13 @@ final class RootCoordinator {
         return pendingDashboardRange
     }
 
+    func consumePendingAddTransactionPrefill() -> AddTransactionPrefill? {
+        defer { pendingAddTransactionPrefill = nil }
+        return pendingAddTransactionPrefill
+    }
+
     func showTransactions(with filters: TransactionsFeatureModel.Filters) {
+        clearPendingNavigationState()
         pendingTransactionsFilters = filters
         selectedSection = .transactions
     }
@@ -246,6 +264,21 @@ final class RootCoordinator {
     func consumePendingTransactionsFilters() -> TransactionsFeatureModel.Filters? {
         defer { pendingTransactionsFilters = nil }
         return pendingTransactionsFilters
+    }
+
+    func consumeStagedAppIntentHandoffIfNeeded() {
+        guard sessionState == .authenticated || sessionState == .demo else { return }
+        guard let handoff = try? appIntentHandoffStore.load() else { return }
+        appIntentHandoffStore.clear()
+
+        switch handoff {
+        case .openDashboard(let range):
+            handle(.dashboard(range: range))
+        case .openTransactions(let options):
+            handle(options.isEmpty ? .transactions : .filteredTransactions(options))
+        case .addTransaction(let prefill):
+            handle(prefill.isEmpty ? .addTransaction : .prefilledAddTransaction(prefill))
+        }
     }
 
     private func mapSessionState(_ authState: AuthState) -> SessionState {
@@ -300,8 +333,13 @@ final class RootCoordinator {
         selectedSection = .dashboard
         categoriesDiagnostics = .idle
         transactionsDiagnostics = .idle
+        clearPendingNavigationState()
+    }
+
+    private func clearPendingNavigationState() {
         pendingTransactionsFilters = nil
         pendingAddTransaction = false
+        pendingAddTransactionPrefill = nil
         pendingDashboardRange = nil
     }
 }

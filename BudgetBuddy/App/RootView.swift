@@ -44,10 +44,12 @@ struct RootView: View {
         }
         .task {
             await coordinator.start()
+            coordinator.consumeStagedAppIntentHandoffIfNeeded()
             lockOnAuthenticatedLaunch()
         }
         .onChange(of: coordinator.sessionState) { _, newState in
             if newState == .authenticated || newState == .demo {
+                coordinator.consumeStagedAppIntentHandoffIfNeeded()
                 lockOnAuthenticatedLaunch()
             }
         }
@@ -59,6 +61,7 @@ struct RootView: View {
                     backgroundedAt = Date()
                 }
             case .active:
+                coordinator.consumeStagedAppIntentHandoffIfNeeded()
                 if let bg = backgroundedAt {
                     backgroundedAt = nil
                     if lockCoordinator.shouldLockAfterBackground(since: bg) {

@@ -1,4 +1,5 @@
 import BudgetBuddyContracts
+import BudgetBuddyShared
 import Foundation
 import Testing
 @testable import BudgetBuddy
@@ -290,6 +291,43 @@ struct TransactionsFeatureModelTests {
 
         #expect(model.activeFilters.query == nil)
         #expect(model.draftFilters.query == nil)
+    }
+
+    @Test("presentCreate applies prefill values onto the default draft")
+    func presentCreateAppliesPrefill() async {
+        let model = makeModel(transactionsRepo: EmptyTransactionsRepo())
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        let categoryId = UUID()
+
+        await model.presentCreate(prefill: AddTransactionPrefill(
+            categoryId: categoryId,
+            amountMinorUnits: 4321,
+            type: .income,
+            currency: "eur",
+            date: date,
+            note: "Salary"
+        ))
+
+        #expect(model.editorMode == .create)
+        #expect(model.editorDraft.categoryId == categoryId)
+        #expect(model.editorDraft.amountMinorUnits == 4321)
+        #expect(model.editorDraft.type == .income)
+        #expect(model.editorDraft.currency == "EUR")
+        #expect(model.editorDraft.date == date)
+        #expect(model.editorDraft.description == "Salary")
+    }
+
+    @Test("presentCreate preserves existing defaults when prefill omits values")
+    func presentCreatePreservesDefaults() async {
+        let model = makeModel(transactionsRepo: EmptyTransactionsRepo())
+
+        await model.presentCreate(prefill: AddTransactionPrefill(note: "  "))
+
+        #expect(model.editorDraft.categoryId == nil)
+        #expect(model.editorDraft.amountMinorUnits == nil)
+        #expect(model.editorDraft.type == .expense)
+        #expect(!model.editorDraft.currency.isEmpty)
+        #expect(model.editorDraft.description.isEmpty)
     }
 
     // MARK: - Helpers

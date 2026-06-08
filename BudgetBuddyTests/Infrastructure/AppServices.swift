@@ -1,4 +1,5 @@
 import BudgetBuddyContracts
+import BudgetBuddyShared
 import Foundation
 @testable import BudgetBuddy
 
@@ -56,4 +57,20 @@ final class StubConnectivityMonitor: ConnectivityMonitor, @unchecked Sendable {
     var isConnected: Bool = true
     func startMonitoring() {}
     func stopMonitoring() {}
+}
+
+final class StubAppIntentHandoffStore: AppIntentHandoffStoring, @unchecked Sendable {
+    var handoff: AppIntentHandoff?
+
+    func save(_ handoff: AppIntentHandoff) throws {
+        self.handoff = handoff
+    }
+
+    func load() throws -> AppIntentHandoff? {
+        handoff
+    }
+
+    func clear() {
+        handoff = nil
+    }
 }

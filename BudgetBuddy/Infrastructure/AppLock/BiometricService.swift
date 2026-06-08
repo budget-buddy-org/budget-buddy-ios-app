@@ -1,13 +1,13 @@
 import Foundation
 import LocalAuthentication
 
-enum BiometricType: Sendable {
+nonisolated enum BiometricType: Sendable {
     case faceID
     case touchID
     case none
 }
 
-enum BiometricError: LocalizedError, Sendable {
+nonisolated enum BiometricError: LocalizedError, Sendable {
     case notAvailable
     case notEnrolled
     case cancelled
