@@ -75,23 +75,19 @@ struct SettingsRootView: View {
                             Spacer()
                         }
                     }
-                    .confirmationDialog(
+                    .destructiveConfirmation(
                         "Delete Account?",
                         isPresented: $showDeleteAccountConfirmation,
-                        titleVisibility: .visible
+                        confirmTitle: "Delete Account",
+                        message: "This permanently deletes your account and all data. This action cannot be undone."
                     ) {
-                        Button("Delete Account", role: .destructive) {
-                            Task {
-                                do {
-                                    try await coordinator.deleteAccount()
-                                } catch {
-                                    deleteAccountError = error.localizedDescription
-                                }
+                        Task {
+                            do {
+                                try await coordinator.deleteAccount()
+                            } catch {
+                                deleteAccountError = error.localizedDescription
                             }
                         }
-                        Button("Cancel", role: .cancel) {}
-                    } message: {
-                        Text("This permanently deletes your account and all data. This action cannot be undone.")
                     }
                     .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                 }

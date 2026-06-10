@@ -30,21 +30,16 @@ struct CategoriesRootView: View {
             .refreshable {
                 await model.refresh()
             }
-            .confirmationDialog(
+            .destructiveConfirmation(
                 "Delete this category?",
                 isPresented: deleteDialogBinding,
-                titleVisibility: .visible
+                message: "This action cannot be undone."
             ) {
-                Button("Delete", role: .destructive) {
-                    Task {
-                        await model.confirmDelete()
-                    }
+                // Capture the ID synchronously here — the binding setter fires
+                // after this action, so cancelDelete() can't race us.
+                if let id = model.deleteConfirmationID {
+                    Task { await model.confirmDelete(categoryId: id) }
                 }
-                Button("Cancel", role: .cancel) {
-                    model.cancelDelete()
-                }
-            } message: {
-                Text("This action cannot be undone.")
             }
 #if os(macOS)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

@@ -30,6 +30,7 @@ BudgetBuddy/
 │           ├── Font+Rows.swift
 │           ├── View+AppListStyle.swift
 │           ├── View+GlassEffect.swift
+│           ├── View+DestructiveConfirmation.swift
 │           ├── AmountStyle.swift
 │           ├── GlassGroup.swift
 │           └── FeaturePlaceholderView.swift
@@ -161,6 +162,7 @@ Repositories are the only entry point into the API from feature code. They own:
   - **`ScheduledBadge`** — visual indicator for scheduled items
   - **`Font+Rows`** — row typography system
   - **`View+AppListStyle`, `View+GlassEffect`** — reusable view modifiers
+  - **`destructiveConfirmation`** — standard native alert for delete/irreversible confirmations; used by all delete flows so confirmations stay consistent
   - **`AmountStyle`, `GlassGroup`, `FeaturePlaceholderView`** — design system components
 
 ---

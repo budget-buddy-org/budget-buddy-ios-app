@@ -42,7 +42,7 @@ final class CategoryListUITests: UITestCase {
         XCTAssertTrue(waitFor(deleteButton))
         deleteButton.tap()
 
-        // Confirm the action sheet.
+        // Confirm in the deletion alert.
         let confirmDelete = app.buttons["Delete"].firstMatch
         XCTAssertTrue(waitFor(confirmDelete))
         confirmDelete.tap()

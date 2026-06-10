@@ -1,3 +1,4 @@
+import BudgetBuddySharedUI
 import SwiftUI
 
 extension View {
@@ -17,26 +18,17 @@ private struct TransactionActionsModifier: ViewModifier {
             .sheet(item: editorSheetBinding) { _ in
                 TransactionEditorView(model: model)
             }
-            .confirmationDialog(
+            .destructiveConfirmation(
                 "Delete this transaction?",
                 isPresented: deleteDialogBinding,
-                titleVisibility: .visible,
-                actions: {
-                    Button("Delete", role: .destructive) {
-                        // Capture the ID synchronously here — the binding setter fires
-                        // after this action, so cancelDelete() can't race us.
-                        if let id = model.deleteConfirmationID {
-                            Task { await model.confirmDelete(transactionID: id) }
-                        }
-                    }
-                    Button("Cancel", role: .cancel) {
-                        // no-op: a .cancel button only needs to dismiss the dialog
-                    }
-                },
-                message: {
-                    Text("This action cannot be undone.")
+                message: "This action cannot be undone."
+            ) {
+                // Capture the ID synchronously here — the binding setter fires
+                // after this action, so cancelDelete() can't race us.
+                if let id = model.deleteConfirmationID {
+                    Task { await model.confirmDelete(transactionID: id) }
                 }
-            )
+            }
     }
 
     /// Only the editor cases of the model's sheet enum drive this binding; the filters

@@ -199,10 +199,7 @@ final class CategoriesFeatureModel {
         deleteConfirmationID = nil
     }
 
-    func confirmDelete() async {
-        guard let categoryId = deleteConfirmationID else { return }
-        deleteConfirmationID = nil
-
+    func confirmDelete(categoryId: UUID) async {
         Logger.ui.debug("categories: confirmDelete id=\(categoryId)")
         let snapshot = categories
         categories.removeAll { $0.id == categoryId }

@@ -25,7 +25,7 @@ struct CategoriesFeatureModelTests {
         let countBefore = model.categories.count
 
         model.requestDelete(categoryId: targetId)
-        await model.confirmDelete()
+        await model.confirmDelete(categoryId: targetId)
 
         #expect(model.categories.count == countBefore, "Snapshot should be restored after a failed delete")
         // The delete is triggered from the list, where the editor sheet is not mounted, so the
@@ -48,7 +48,7 @@ struct CategoriesFeatureModelTests {
         await model.reload()
 
         model.requestDelete(categoryId: sole.id)
-        await model.confirmDelete()
+        await model.confirmDelete(categoryId: sole.id)
 
         // Optimistically removing the only row empties the list (viewState → .loading); the
         // restored snapshot must bring it back and land on .error so the inline banner — not
