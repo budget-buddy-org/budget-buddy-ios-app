@@ -52,6 +52,16 @@ extension Transaction {
             amount: 4299, type: .expense, currency: "USD",
             date: .now, description: "Weekly groceries"
         ),
+        // A second transaction dated today so the newest day group holds more than one row.
+        // This mirrors real data (multiple transactions per day) and guards the swipe-to-delete
+        // path: removing a row from a *surviving* day section is the case that regressed in #73's
+        // wake (see TransactionRow.swipeActions and TransactionListUITests).
+        Transaction(
+            id: UUID(uuidString: "10000007-0000-0000-0000-000000000000")!,
+            categoryId: BudgetBuddyContracts.Category.previewDining.id,
+            amount: 650, type: .expense, currency: "USD",
+            date: .now, description: "Morning coffee"
+        ),
         Transaction(
             id: UUID(uuidString: "10000002-0000-0000-0000-000000000000")!,
             categoryId: BudgetBuddyContracts.Category.previewTransport.id,

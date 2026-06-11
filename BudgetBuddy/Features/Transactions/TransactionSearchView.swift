@@ -101,8 +101,9 @@ struct TransactionSearchView: View {
             }
         default:
             if model.transactions.isEmpty {
-                // Recent list or query results not in yet (first page loading).
-                ContentUnavailableView { ProgressView() }
+                // First page still loading — use the same skeleton as the Transactions list so
+                // search doesn't fall back to a lone spinner.
+                TransactionsSkeletonView()
             } else {
                 TransactionDayList(model: model)
             }

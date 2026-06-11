@@ -48,4 +48,30 @@ final class TransactionListUITests: UITestCase {
         confirmDelete.tap()
     }
 
+    /// Regression test for the swipe-to-delete crash: deleting one of several transactions
+    /// on the *same day* removes a row from a day section that survives. A `role: .destructive`
+    /// swipe action made UIKit pre-commit its own row-removal animation, which mismatched the
+    /// deferred (alert-confirmed) data change and tripped a `UICollectionView` "invalid number
+    /// of items" batch-update assertion — a hard crash. "Morning coffee" shares today's section
+    /// with "Weekly groceries", so deleting it exercises exactly that surviving-section path.
+    func test_deleteSameDayTransaction_doesNotCrash() {
+        navigateToTransactions()
+
+        let coffee = app.staticTexts["Morning coffee"].firstMatch
+        guard waitFor(coffee, timeout: 10) else { return }
+        coffee.swipeLeft()
+
+        let deleteButton = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(waitFor(deleteButton))
+        deleteButton.tap()
+
+        let confirmDelete = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(waitFor(confirmDelete))
+        confirmDelete.tap()
+
+        // The other same-day row stays; the app must remain alive (no batch-update crash).
+        XCTAssertTrue(app.staticTexts["Weekly groceries"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.state, .runningForeground, "App crashed deleting a same-day transaction")
+    }
+
 }

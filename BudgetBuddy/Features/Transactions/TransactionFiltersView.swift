@@ -111,6 +111,6 @@ struct TransactionFiltersView: View {
 #Preview {
     TransactionFiltersView(model: TransactionsFeatureModel(
         transactionsRepository: MockTransactionsRepository(),
-        categoriesRepository: MockCategoriesRepository()
+        categoryStore: CategoryStore(repository: MockCategoriesRepository())
     ))
 }

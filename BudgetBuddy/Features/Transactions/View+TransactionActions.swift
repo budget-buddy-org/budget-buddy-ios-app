@@ -29,6 +29,26 @@ private struct TransactionActionsModifier: ViewModifier {
                     Task { await model.confirmDelete(transactionID: id) }
                 }
             }
+            // Discrete action failures (a failed delete, or failing to open the editor) → alert.
+            .errorAlert(message: actionErrorBinding)
+            // Background refresh/pagination failures with data still on screen → transient toast.
+            .errorToast(message: transientErrorBinding) {
+                Task { await model.reload() }
+            }
+    }
+
+    private var actionErrorBinding: Binding<String?> {
+        Binding(
+            get: { model.actionErrorMessage },
+            set: { if $0 == nil { model.dismissActionError() } }
+        )
+    }
+
+    private var transientErrorBinding: Binding<String?> {
+        Binding(
+            get: { model.transientErrorMessage },
+            set: { if $0 == nil { model.dismissTransientError() } }
+        )
     }
 
     /// Only the editor cases of the model's sheet enum drive this binding; the filters

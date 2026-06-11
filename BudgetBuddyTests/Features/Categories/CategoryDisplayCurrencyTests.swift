@@ -35,9 +35,9 @@ struct CategoryDisplayCurrencyTests {
     @Test("display currency follows the user's transactions, not the device locale")
     func displayCurrencyDerivesFromTransactions() async {
         let model = CategoriesFeatureModel(
-            repository: FixedCategoriesRepository(categories: [
+            store: CategoryStore(repository: FixedCategoriesRepository(categories: [
                 Category(id: UUID(), name: "Groceries", monthlyBudget: 50_000)
-            ]),
+            ])),
             transactionsRepository: FixedTransactionsRepository(transactions: [
                 transaction(currency: "GBP"),
                 transaction(currency: "GBP"),
@@ -54,9 +54,9 @@ struct CategoryDisplayCurrencyTests {
     @Test("display currency keeps the fallback when the user has no transactions")
     func displayCurrencyFallsBackWithoutTransactions() async {
         let model = CategoriesFeatureModel(
-            repository: FixedCategoriesRepository(categories: [
+            store: CategoryStore(repository: FixedCategoriesRepository(categories: [
                 Category(id: UUID(), name: "Groceries", monthlyBudget: 50_000)
-            ]),
+            ])),
             transactionsRepository: FixedTransactionsRepository(transactions: [])
         )
 

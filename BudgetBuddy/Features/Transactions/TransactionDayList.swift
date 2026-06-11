@@ -26,12 +26,6 @@ struct TransactionDayList<Header: View>: View {
         List {
             header
 
-            if case .error(let appError) = model.viewState, !model.transactions.isEmpty {
-                Section {
-                    InlineErrorBanner(appError: appError)
-                }
-            }
-
             ForEach(model.groupedTransactions) { day in
                 Section {
                     ForEach(day.transactions) { transaction in
@@ -49,11 +43,7 @@ struct TransactionDayList<Header: View>: View {
 
             if model.isLoadingMore {
                 Section {
-                    HStack {
-                        Spacer()
-                        ProgressView()
-                        Spacer()
-                    }
+                    ListLoadingFooter()
                 }
             }
         }
@@ -232,7 +222,14 @@ struct TransactionRow: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier(AID.Transactions.transactionRow)
         .swipeActions {
-            Button("Delete", role: .destructive, action: onDelete)
+            // Intentionally NOT `role: .destructive`: a destructive swipe action makes UIKit
+            // pre-commit its own row-removal animation on tap, but deletion is deferred behind
+            // a confirmation alert. When the row's day section survives the delete (a day with
+            // other transactions), UIKit's pre-animated removal mismatches the later data change
+            // and trips a `UICollectionView` "invalid number of items" batch-update assertion —
+            // a hard crash. Tinting red keeps the destructive affordance without the pre-animation.
+            Button("Delete", action: onDelete)
+                .tint(.red)
             Button("Edit", action: onEdit)
                 .tint(.blue)
         }

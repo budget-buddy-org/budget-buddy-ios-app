@@ -72,6 +72,13 @@ struct DashboardRootView: View {
             .refreshable {
                 await model.refresh()
             }
+            // A failed refresh with a summary still on screen → non-blocking transient toast.
+            .errorToast(message: Binding(
+                get: { model.transientErrorMessage },
+                set: { if $0 == nil { model.dismissTransientError() } }
+            )) {
+                Task { await model.reload() }
+            }
 #if os(macOS)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 #endif
@@ -96,12 +103,6 @@ struct DashboardRootView: View {
         default:
             if let summary = model.summary {
                 List {
-                    if case .error(let appError) = model.viewState {
-                        Section {
-                            InlineErrorBanner(appError: appError)
-                        }
-                    }
-
                     Section("Summary") {
                         SummaryTotalsRow(summary: summary)
                     }

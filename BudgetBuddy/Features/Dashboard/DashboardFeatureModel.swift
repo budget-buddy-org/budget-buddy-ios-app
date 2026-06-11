@@ -22,6 +22,13 @@ final class DashboardFeatureModel {
     private(set) var summary: DashboardSummary?
     private(set) var viewState: ViewState = .idle
     private(set) var isRefreshing = false
+    /// A background refresh failed while an existing summary is still on screen. Surfaced as a
+    /// non-blocking toast — see `errorToast` — instead of replacing the dashboard with an error.
+    private(set) var transientErrorMessage: String?
+
+    func dismissTransientError() {
+        transientErrorMessage = nil
+    }
 
     /// Per-range summaries kept for the lifetime of the model so returning to a
     /// previously viewed range paints instantly (stale-while-revalidate) instead
@@ -97,9 +104,14 @@ final class DashboardFeatureModel {
         } catch {
             Logger.ui.error("dashboard: reload error — \(error)")
             guard range == selectedRange else { return }
-            // Keep existing data on screen (inline banner) when a refresh fails;
-            // only fall through to a full-screen error when there's nothing to show.
-            viewState = .error(.from(error))
+            // Keep existing data on screen when a refresh fails: surface a transient toast if a
+            // summary is already showing, and only fall through to a full-screen error when
+            // there's nothing to show.
+            if summary == nil {
+                viewState = .error(.from(error))
+            } else {
+                transientErrorMessage = AppError.from(error).localizedDescription
+            }
         }
     }
 

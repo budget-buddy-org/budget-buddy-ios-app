@@ -42,21 +42,28 @@ final class CategoriesFeatureModel {
         }
     }
 
-    private let repository: CategoriesRepository
+    private let store: CategoryStore
     private let transactionsRepository: TransactionsRepository
 
-    private(set) var categories: [BudgetBuddyContracts.Category] = []
+    /// The category collection, read straight from the shared `CategoryStore` so the tab always
+    /// reflects categories created/edited elsewhere (e.g. the transaction editor).
+    var categories: [BudgetBuddyContracts.Category] { store.categories }
     /// Currency used to render category budgets, derived from the user's
     /// transactions so it matches the Dashboard, Charts and Transactions screens.
     private(set) var displayCurrency: String = CurrencyResolver.fallback
-    private(set) var pageMeta: PaginationMeta?
     private(set) var viewState: ViewState = .idle
     private(set) var isRefreshing = false
-    private(set) var isLoadingMore = false
     private(set) var isSaving = false
     private(set) var editorErrorMessage: String?
     private(set) var presentedSheet: Sheet?
     private(set) var deleteConfirmationID: UUID?
+    /// A discrete action the user just triggered (delete a row, open the editor) failed.
+    /// Surfaced as a native alert — see `errorAlert`. Distinct from `transientErrorMessage`
+    /// (background refresh failures shown as a toast) and inline field validation.
+    private(set) var actionErrorMessage: String?
+    /// A background refresh/pagination failed while existing data is still on screen. Surfaced
+    /// as a non-blocking toast — see `errorToast` — so a transient hiccup degrades gracefully.
+    private(set) var transientErrorMessage: String?
     private(set) var editorMode: EditorMode = .create
     struct CategoryDraft: Equatable {
         var name: String = ""
@@ -69,16 +76,11 @@ final class CategoriesFeatureModel {
     private(set) var originalEditorDraft: CategoryDraft = CategoryDraft()
 
     init(
-        repository: CategoriesRepository? = nil,
+        store: CategoryStore? = nil,
         transactionsRepository: TransactionsRepository? = nil
     ) {
-        self.repository = repository ?? Container.shared.categoriesRepository()
+        self.store = store ?? Container.shared.categoryStore()
         self.transactionsRepository = transactionsRepository ?? Container.shared.transactionsRepository()
-    }
-
-    var canLoadMore: Bool {
-        guard let pageMeta else { return false }
-        return Int64(categories.count) < pageMeta.total
     }
 
     var trimmedCategoryName: String {
@@ -119,18 +121,26 @@ final class CategoriesFeatureModel {
 
     func reload() async {
         Logger.ui.debug("categories: reload")
-        viewState = .loading
+        let hadData = !categories.isEmpty
+        if !hadData { viewState = .loading }
+        async let currency: Void = refreshDisplayCurrency()
         do {
-            async let currency: Void = refreshDisplayCurrency()
-            let page = try await repository.fetchFirstPage()
-            applyPage(page)
+            let items = try await store.reload()
             await currency
-            Logger.ui.debug("categories: loaded \(page.items.count) items")
+            viewState = items.isEmpty ? .empty : .loaded
+            Logger.ui.debug("categories: loaded \(items.count) items")
         } catch {
+            await currency
             Logger.ui.error("categories: reload error — \(error)")
-            categories.removeAll()
-            pageMeta = nil
-            viewState = .error(.from(error))
+            // With nothing on screen, surface a full error state. If a previous list is still
+            // showing (the store keeps the last-good list on failure), degrade gracefully: keep
+            // the list and report the hiccup as a transient toast instead of blanking the screen.
+            if categories.isEmpty {
+                viewState = .error(.from(error))
+            } else {
+                viewState = .loaded
+                transientErrorMessage = AppError.from(error).localizedDescription
+            }
         }
     }
 
@@ -138,27 +148,6 @@ final class CategoriesFeatureModel {
         isRefreshing = true
         defer { isRefreshing = false }
         await reload()
-    }
-
-    func loadMoreIfNeeded(currentItem item: BudgetBuddyContracts.Category) async {
-        guard canLoadMore, !isLoadingMore, let pageMeta else { return }
-        guard item.id == categories.last?.id else { return }
-
-        isLoadingMore = true
-        defer { isLoadingMore = false }
-
-        do {
-            let nextPage = pageMeta.page + 1
-            Logger.ui.debug("categories: loadMore page=\(nextPage)")
-            let page = try await repository.fetchPage(nextPage)
-            categories.append(contentsOf: page.items)
-            self.pageMeta = page.meta
-        } catch {
-            Logger.ui.error("categories: loadMore error — \(error)")
-            if case .loaded = viewState {
-                viewState = .error(.from(error))
-            }
-        }
     }
 
     func presentCreate() {
@@ -172,18 +161,16 @@ final class CategoriesFeatureModel {
     func presentEdit(categoryId: UUID) async {
         editorMode = .edit(categoryId)
         editorErrorMessage = nil
-        isSaving = true
 
-        do {
-            let category = try await repository.get(categoryId: categoryId)
-            editorDraft = CategoryDraft(name: category.name, monthlyBudget: category.monthlyBudget)
-            originalEditorDraft = editorDraft
-            presentedSheet = .editor(.edit(categoryId))
-        } catch {
-            viewState = .error(.from(error))
+        // The store is the single source of truth and is already loaded (the row being edited
+        // came from it), so the category is in memory — no network round-trip needed.
+        guard let category = store.category(id: categoryId) else {
+            actionErrorMessage = AppError.transport("That category is no longer available.").localizedDescription
+            return
         }
-
-        isSaving = false
+        editorDraft = CategoryDraft(name: category.name, monthlyBudget: category.monthlyBudget)
+        originalEditorDraft = editorDraft
+        presentedSheet = .editor(.edit(categoryId))
     }
 
     func dismissSheet() {
@@ -201,22 +188,36 @@ final class CategoriesFeatureModel {
 
     func confirmDelete(categoryId: UUID) async {
         Logger.ui.debug("categories: confirmDelete id=\(categoryId)")
-        let snapshot = categories
-        categories.removeAll { $0.id == categoryId }
-        if categories.isEmpty {
-            viewState = .loading
-        }
+        // The store removes the row optimistically (so it animates out immediately) and restores
+        // it if the network delete fails. When this is the last row, show the loading state
+        // during the in-flight delete so the "No Categories" empty state doesn't flash before the
+        // deletion is confirmed.
+        let willEmptyList = categories.count == 1 && categories.first?.id == categoryId
+        if willEmptyList { viewState = .loading }
 
         do {
-            try await repository.delete(categoryId: categoryId)
-            await reloadAfterMutation()
+            try await store.delete(id: categoryId)
+            viewState = categories.isEmpty ? .empty : .loaded
         } catch {
             Logger.ui.error("categories: delete error — \(error)")
-            categories = snapshot
-            // Editor sheet isn't mounted for list-triggered deletes — route to viewState so
-            // the inline banner shows it (restored snapshot is non-empty). See issue #83.
-            viewState = .error(.from(error))
+            // The store has already restored the list; bring the view back to .loaded and report
+            // the failed delete as a discrete-action alert.
+            viewState = .loaded
+            actionErrorMessage = AppError.from(error).localizedDescription
         }
+    }
+
+    func dismissActionError() {
+        actionErrorMessage = nil
+    }
+
+    func dismissTransientError() {
+        transientErrorMessage = nil
+    }
+
+    /// Clears the editor's save-failure message (surfaced as an alert over the editor sheet).
+    func dismissEditorError() {
+        editorErrorMessage = nil
     }
 
     func saveEditor() async {
@@ -234,10 +235,10 @@ final class CategoriesFeatureModel {
             switch editorMode {
             case .create:
                 Logger.ui.debug("categories: saveEditor create")
-                _ = try await repository.create(name: trimmedName, monthlyBudget: editorDraft.monthlyBudget)
+                _ = try await store.create(name: trimmedName, monthlyBudget: editorDraft.monthlyBudget)
             case .edit(let categoryId):
                 Logger.ui.debug("categories: saveEditor edit id=\(categoryId)")
-                _ = try await repository.update(categoryId: categoryId, name: trimmedName, monthlyBudget: editorDraft.monthlyBudget)
+                _ = try await store.update(id: categoryId, name: trimmedName, monthlyBudget: editorDraft.monthlyBudget)
             }
             Logger.ui.info("categories: saved successfully")
             presentedSheet = nil
@@ -249,6 +250,7 @@ final class CategoriesFeatureModel {
     }
 
     private func reloadAfterMutation() async {
+        // Re-fetch so the list reconciles to the backend's canonical ordering after a create/edit.
         await reload()
     }
 
@@ -261,11 +263,5 @@ final class CategoriesFeatureModel {
         } catch {
             Logger.ui.debug("categories: displayCurrency fetch failed — \(error)")
         }
-    }
-
-    private func applyPage(_ page: PaginatedCategories) {
-        categories = page.items
-        pageMeta = page.meta
-        viewState = page.items.isEmpty ? .empty : .loaded
     }
 }

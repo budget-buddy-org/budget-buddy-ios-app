@@ -1,5 +1,6 @@
 import BudgetBuddyShared
 import BudgetBuddyContracts
+import BudgetBuddySharedUI
 import SwiftUI
 
 struct CategoryEditorView: View {
@@ -38,12 +39,8 @@ struct CategoryEditorView: View {
                     }
                 }
 
-                if let editorErrorMessage = model.editorErrorMessage {
-                    Section {
-                        Label(editorErrorMessage, systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
-                    }
-                }
+                // Save failures surface as an alert (see `.errorAlert`); the inline name/budget
+                // labels above are live field validation and stay put.
             }
             .navigationTitle(title)
 #if os(iOS)
@@ -85,6 +82,11 @@ struct CategoryEditorView: View {
                     fromMinorUnits: model.editorDraft.monthlyBudget
                 )
             }
+            // A failed save is a discrete action — report it via an alert over the editor.
+            .errorAlert(message: Binding(
+                get: { model.editorErrorMessage },
+                set: { if $0 == nil { model.dismissEditorError() } }
+            ))
         }
     }
 
@@ -118,5 +120,5 @@ struct CategoryEditorView: View {
 }
 
 #Preview {
-    CategoryEditorView(model: CategoriesFeatureModel(repository: MockCategoriesRepository()))
+    CategoryEditorView(model: CategoriesFeatureModel(store: CategoryStore(repository: MockCategoriesRepository())))
 }
