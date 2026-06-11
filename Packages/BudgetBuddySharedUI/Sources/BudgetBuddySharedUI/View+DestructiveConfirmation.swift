@@ -29,7 +29,7 @@ public extension View {
     ) -> some View {
         alert(title, isPresented: isPresented) {
             Button(confirmTitle, role: .destructive, action: onConfirm)
-            Button("Cancel", role: .cancel) {}
+            Button("Cancel", role: .cancel) { /* alert dismissal is handled by the role */ }
         } message: {
             Text(message)
         }

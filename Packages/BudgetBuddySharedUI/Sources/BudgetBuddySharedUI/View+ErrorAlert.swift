@@ -31,7 +31,7 @@ public extension View {
             if let onRetry {
                 Button(retryTitle, action: onRetry)
             }
-            Button("OK", role: .cancel) {}
+            Button("OK", role: .cancel) { /* alert dismissal is handled by the role */ }
         } message: { detail in
             Text(detail)
         }
