@@ -104,7 +104,7 @@ struct ChartsRootView: View {
         if horizontalSizeClass == .compact {
             VStack(spacing: 24) {
                 ForEach(store.visibleCards, id: \.typeRaw) { config in
-                    chartSection(config: config, store: store)
+                    chartSection(config: config)
                 }
             }
             .animation(.snappy, value: store.visibleCards.map(\.typeRaw))
@@ -120,10 +120,10 @@ struct ChartsRootView: View {
         Grid(horizontalSpacing: 16, verticalSpacing: 20) {
             ForEach(computeGridRows(from: store.visibleCards)) { row in
                 GridRow {
-                    chartSection(config: row.primary, store: store)
+                    chartSection(config: row.primary)
                         .gridCellColumns(row.spansFullWidth ? 2 : 1)
                     if let secondary = row.secondary {
-                        chartSection(config: secondary, store: store)
+                        chartSection(config: secondary)
                     } else if !row.spansFullWidth {
                         Color.clear
                     }
@@ -133,7 +133,7 @@ struct ChartsRootView: View {
         .animation(.snappy, value: store.visibleCards.map(\.typeRaw))
     }
 
-    private func chartSection(config: ChartCardConfig, store: ChartLayoutStore) -> some View {
+    private func chartSection(config: ChartCardConfig) -> some View {
         let chart = chartContent(for: config.type, model: model)
         return ChartSection(title: config.type.title) {
             if config.type.usesDynamicHeight {

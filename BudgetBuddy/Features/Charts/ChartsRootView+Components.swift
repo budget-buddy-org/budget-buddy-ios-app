@@ -382,7 +382,13 @@ struct BudgetProgressChart: View {
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     private func barColor(_ ratio: Double) -> Color {
-        ratio > 1.0 ? .red : ratio > 0.8 ? .orange : .green
+        if ratio > 1.0 {
+            .red
+        } else if ratio > 0.8 {
+            .orange
+        } else {
+            .green
+        }
     }
 
     var body: some View {

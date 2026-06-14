@@ -186,11 +186,13 @@ final class ChartLayoutStore {
     /// `cards` holds `ChartCardConfig` reference types, so mutating a property of an
     /// element (size/visibility/order) does not change the array value and therefore
     /// does not fire `@Observable` invalidation for derived reads like `visibleCards`
-    /// or the grid layout. Reassigning the array is the single, documented point that
+    /// or the grid layout. Assigning a fresh array is the single, documented point that
     /// forces that invalidation — every mutator routes through here so none can forget
     /// it (which previously left a size change without a relayout).
     private func persist() {
         try? modelContext.save()
-        cards = cards
+        // A fresh array (rather than `cards = cards`) makes the republish unambiguous —
+        // the array value genuinely changes — and reads as intent, not a no-op.
+        cards = Array(cards)
     }
 }
