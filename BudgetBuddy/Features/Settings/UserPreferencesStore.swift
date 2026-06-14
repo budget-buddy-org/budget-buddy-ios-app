@@ -74,7 +74,7 @@ final class UserPreferencesStore {
         }
     }
 
-    private static func deviceDefaults() -> UserPreferences {
+    static func deviceDefaults() -> UserPreferences {
         UserPreferences(
             language: Locale.current.language.languageCode?.identifier ?? "en",
             currency: Locale.current.currency?.identifier ?? "USD",

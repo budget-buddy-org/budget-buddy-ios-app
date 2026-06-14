@@ -12,6 +12,10 @@ struct AccountPreferencesSection: View {
     @Environment(UserPreferencesStore.self) private var store
     /// Controlled by the parent so the sheet can be attached above the List.
     @Binding var activePicker: PreferencesPicker?
+    /// Called when the user taps a per-row reset button; parent performs the save.
+    let onReset: (PreferencesPicker) -> Void
+
+    private var deviceDefaults: UserPreferences { UserPreferencesStore.deviceDefaults() }
 
     var body: some View {
         Section("Account Preferences") {
@@ -26,9 +30,7 @@ struct AccountPreferencesSection: View {
             case .failed:
                 Label("Failed to load preferences", systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orange)
-                Button("Retry") {
-                    Task { await store.reload() }
-                }
+                Button("Retry", action: retryLoad)
             case .loaded:
                 if let prefs = store.preferences {
                     currencyRow(prefs.currency)
@@ -39,14 +41,29 @@ struct AccountPreferencesSection: View {
         }
     }
 
+    // MARK: - Button actions
+
+    private func openCurrencyPicker() { activePicker = .currency }
+    private func openLanguagePicker() { activePicker = .language }
+    private func openTimezonePicker() { activePicker = .timezone }
+    private func retryLoad() { Task { await store.reload() } }
+    private func resetCurrency() { onReset(.currency) }
+    private func resetLanguage() { onReset(.language) }
+    private func resetTimezone() { onReset(.timezone) }
+
+    // MARK: - Rows
+
     private func currencyRow(_ code: String) -> some View {
-        Button { activePicker = .currency } label: {
+        Button(action: openCurrencyPicker) {
             LabeledContent {
                 HStack(spacing: 4) {
                     if let currency = Currency.find(code: code) {
                         Text(currency.symbol).foregroundStyle(.secondary)
                     }
                     Text(code).foregroundStyle(.secondary)
+                    if code != deviceDefaults.currency {
+                        resetButton("Reset currency to device default", action: resetCurrency)
+                    }
                 }
             } label: {
                 Label("Currency", systemImage: "dollarsign.circle").foregroundStyle(.primary)
@@ -56,9 +73,14 @@ struct AccountPreferencesSection: View {
     }
 
     private func languageRow(_ tag: String) -> some View {
-        Button { activePicker = .language } label: {
+        Button(action: openLanguagePicker) {
             LabeledContent {
-                Text(displayName(forLanguage: tag)).foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    Text(displayName(forLanguage: tag)).foregroundStyle(.secondary)
+                    if tag != deviceDefaults.language {
+                        resetButton("Reset language to device default", action: resetLanguage)
+                    }
+                }
             } label: {
                 Label("Language", systemImage: "globe").foregroundStyle(.primary)
             }
@@ -67,16 +89,32 @@ struct AccountPreferencesSection: View {
     }
 
     private func timezoneRow(_ identifier: String) -> some View {
-        Button { activePicker = .timezone } label: {
+        Button(action: openTimezonePicker) {
             LabeledContent {
-                Text(displayName(forTimezone: identifier))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                HStack(spacing: 4) {
+                    Text(displayName(forTimezone: identifier))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    if identifier != deviceDefaults.timezone {
+                        resetButton("Reset timezone to device default", action: resetTimezone)
+                    }
+                }
             } label: {
                 Label("Timezone", systemImage: "clock").foregroundStyle(.primary)
             }
         }
         .buttonStyle(.plain)
+    }
+
+    private func resetButton(_ accessibilityLabel: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "arrow.counterclockwise")
+                .imageScale(.small)
+                .frame(minWidth: 44, minHeight: 44)
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(.secondary)
+        .accessibilityLabel(accessibilityLabel)
     }
 }
 
@@ -223,7 +261,7 @@ struct TimezonePickerSheet: View {
     @Previewable @State var picker: PreferencesPicker? = nil
     NavigationStack {
         List {
-            AccountPreferencesSection(activePicker: $picker)
+            AccountPreferencesSection(activePicker: $picker, onReset: { _ in })
         }
         .navigationTitle("Settings")
     }

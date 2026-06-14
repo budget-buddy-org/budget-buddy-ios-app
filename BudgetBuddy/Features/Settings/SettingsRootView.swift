@@ -43,7 +43,7 @@ struct SettingsRootView: View {
             }
 
             if coordinator.sessionState != .demo {
-                AccountPreferencesSection(activePicker: $activePreferencesPicker)
+                AccountPreferencesSection(activePicker: $activePreferencesPicker, onReset: resetPreference)
             }
 
             Section("Connectivity") {
@@ -179,6 +179,19 @@ struct SettingsRootView: View {
             } catch {
                 preferencesUpdateError = error.localizedDescription
             }
+        }
+    }
+
+    private func resetPreference(_ picker: PreferencesPicker) {
+        guard let prefs = userPreferencesStore.preferences else { return }
+        let defaults = UserPreferencesStore.deviceDefaults()
+        switch picker {
+        case .currency:
+            savePreferences(language: prefs.language, currency: defaults.currency, timezone: prefs.timezone)
+        case .language:
+            savePreferences(language: defaults.language, currency: prefs.currency, timezone: prefs.timezone)
+        case .timezone:
+            savePreferences(language: prefs.language, currency: prefs.currency, timezone: defaults.timezone)
         }
     }
 }
