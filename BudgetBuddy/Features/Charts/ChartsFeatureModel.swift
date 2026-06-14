@@ -29,20 +29,26 @@ final class ChartsFeatureModel {
     }
 
     struct MonthlyIncomeExpense: Identifiable {
-        let id = UUID()
+        /// Identity is the month bucket itself: stable and unique across recomputes, so
+        /// Swift Charts can match marks old→new and animate between states instead of
+        /// rebuilding everything when a fresh `UUID()` would change every id.
+        var id: Date { month }
         let month: Date
         let income: Int64
         let expense: Int64
     }
 
     struct NetBalancePoint: Identifiable {
-        let id = UUID()
+        /// One point per transaction, so identity is the source transaction's id —
+        /// stable across recomputes and unique even when two transactions share a
+        /// `date` (which keying by `date` would not be).
+        let id: UUID
         let date: Date
         let cumulativeNet: Int64
     }
 
     struct DailySpending: Identifiable {
-        let id = UUID()
+        var id: Date { day }
         let day: Date
         let expense: Int64
     }
@@ -211,7 +217,7 @@ final class ChartsFeatureModel {
             .sorted { $0.date < $1.date }
             .map { txn -> NetBalancePoint in
                 cumulative += (txn.type == .income ? txn.amount : -txn.amount)
-                return NetBalancePoint(date: txn.date, cumulativeNet: cumulative)
+                return NetBalancePoint(id: txn.id, date: txn.date, cumulativeNet: cumulative)
             }
 
         // Daily spending (expenses only)
