@@ -10,30 +10,23 @@ struct AmountHeaderView: View {
     let currencySymbol: String
     /// Foreground color for the emphasized amount (e.g. green for income).
     let amountColor: Color
-    /// Whether the calculator keypad is the active input (drives the caret).
-    let isActive: Bool
 
     @Environment(\.locale) private var locale
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var fontSize: CGFloat = 52
 
     var body: some View {
         let display = expression.display(locale: locale)
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            // A hidden leading caret balances the trailing one so the amount stays optically
-            // centered whether or not the caret is visible.
-            caret.hidden()
-            label(for: display)
-                .lineLimit(1)
-                .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.4)
-            blinkingCaret
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Amount")
-        .accessibilityValue(accessibilityValue(for: display))
-        .accessibilityIdentifier(AID.TransactionEditor.amountField)
+        // No text caret: the amount is a calculator-driven readout, not a TextField, so a
+        // blinking cursor reads as non-native. The active keypad already signals where input goes.
+        label(for: display)
+            .lineLimit(1)
+            .multilineTextAlignment(.center)
+            .minimumScaleFactor(0.4)
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Amount")
+            .accessibilityValue(accessibilityValue(for: display))
+            .accessibilityIdentifier(AID.TransactionEditor.amountField)
     }
 
     private func label(for display: MoneyExpression.Display) -> Text {
@@ -48,39 +41,6 @@ struct AmountHeaderView: View {
             combined = amount
         }
         return combined.font(.system(size: fontSize, weight: .bold, design: .rounded))
-    }
-
-    /// The trailing caret. It shows only while the keypad is the active input, and blinks with the
-    /// system text-cursor cadence — a solid hold followed by a quick fade — rather than the
-    /// continuous pulse of a `repeatForever` animation. `phaseAnimator` drives the loop natively, so
-    /// there's no manual timer to keep in sync. Reduce Motion holds the caret steady.
-    @ViewBuilder
-    private var blinkingCaret: some View {
-        if isActive {
-            if reduceMotion {
-                caret
-            } else {
-                caret.phaseAnimator([true, false]) { view, visible in
-                    view.opacity(visible ? 1 : 0)
-                } animation: { visible in
-                    // Branch on the phase so each side holds before a quick fade — and hold the
-                    // visible state a touch longer than the hidden one, like the native caret which
-                    // sits on noticeably longer than off.
-                    visible
-                        ? .easeInOut(duration: 0.15).delay(0.35)   // hold blank, then fade in
-                        : .easeInOut(duration: 0.15).delay(0.5)    // hold solid, then fade out
-                }
-            }
-        } else {
-            caret.hidden()
-        }
-    }
-
-    private var caret: some View {
-        Capsule()
-            .fill(.tint)
-            .frame(width: 2, height: fontSize * 0.7)
-            .accessibilityHidden(true)
     }
 
     private func accessibilityValue(for display: MoneyExpression.Display) -> String {
@@ -266,8 +226,7 @@ private struct DigitKeyStyle: ButtonStyle {
         AmountHeaderView(
             expression: expression,
             currencySymbol: "€",
-            amountColor: .primary,
-            isActive: true
+            amountColor: .primary
         )
         .padding(.vertical, 40)
         Spacer()

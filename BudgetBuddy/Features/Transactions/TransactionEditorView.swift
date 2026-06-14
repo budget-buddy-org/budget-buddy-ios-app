@@ -193,8 +193,7 @@ struct TransactionEditorView: View {
             AmountHeaderView(
                 expression: expression,
                 currencySymbol: currencySymbol,
-                amountColor: AmountStyle.color(for: model.editorDraft.type),
-                isActive: activeInput == .amount
+                amountColor: AmountStyle.color(for: model.editorDraft.type)
             )
             .padding(.vertical, 4)
         }
