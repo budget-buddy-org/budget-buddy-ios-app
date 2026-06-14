@@ -1,4 +1,5 @@
 import AppIntents
+import SwiftData
 import SwiftUI
 
 @main
@@ -11,5 +12,6 @@ struct BudgetBuddyApp: App {
         WindowGroup {
             RootView()
         }
+        .modelContainer(for: ChartCardConfig.self)
     }
 }

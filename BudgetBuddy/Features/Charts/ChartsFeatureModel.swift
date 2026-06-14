@@ -47,6 +47,19 @@ final class ChartsFeatureModel {
         let expense: Int64
     }
 
+    struct BudgetProgressItem: Identifiable {
+        let id: UUID
+        let name: String
+        let budgetAmount: Int64
+        let spentAmount: Int64
+        let color: Color
+
+        var utilizationRatio: Double {
+            guard budgetAmount > 0 else { return 0 }
+            return Double(spentAmount) / Double(budgetAmount)
+        }
+    }
+
     // MARK: - State
 
     private(set) var state: ViewState = .idle
@@ -63,6 +76,7 @@ final class ChartsFeatureModel {
     private(set) var monthlyIncomeExpense: [MonthlyIncomeExpense] = []
     private(set) var netBalanceSeries: [NetBalancePoint] = []
     private(set) var dailySpending: [DailySpending] = []
+    private(set) var budgetProgress: [BudgetProgressItem] = []
 
     private(set) var totalIncome: Int64 = 0
     private(set) var totalExpense: Int64 = 0
@@ -84,6 +98,7 @@ final class ChartsFeatureModel {
     /// All transactions loaded for the current range (across currencies).
     private var loadedTransactions: [Transaction] = []
     private var categoryNames: [UUID: String] = [:]
+    private var categoryBudgets: [UUID: Int64] = [:]
 
     init(
         transactionsRepository: TransactionsRepository? = nil,
@@ -105,7 +120,12 @@ final class ChartsFeatureModel {
             async let categories = fetchAllCategories()
             let interval = selectedRange.interval(calendar: calendar)
             let transactions = try await transactionsRepository.allTransactions(start: interval?.start, end: interval?.end)
-            categoryNames = Dictionary(uniqueKeysWithValues: (try await categories).map { ($0.id, $0.name) })
+            let fetchedCategories = try await categories
+            categoryNames = Dictionary(uniqueKeysWithValues: fetchedCategories.map { ($0.id, $0.name) })
+            categoryBudgets = Dictionary(uniqueKeysWithValues: fetchedCategories.compactMap { cat in
+                guard let budget = cat.monthlyBudget else { return nil }
+                return (cat.id, budget)
+            })
             loadedTransactions = transactions
 
             availableCurrencies = Set(transactions.map(\.currency)).sorted()
@@ -132,6 +152,7 @@ final class ChartsFeatureModel {
             monthlyIncomeExpense = []
             netBalanceSeries = []
             dailySpending = []
+            budgetProgress = []
             totalIncome = 0
             totalExpense = 0
             state = .empty
@@ -157,6 +178,17 @@ final class ChartsFeatureModel {
                 )
             }
             .sorted { $0.total > $1.total }
+
+        // Budget progress (categories with a monthlyBudget set)
+        budgetProgress = categoryBreakdown.compactMap { slice in
+            guard let id = UUID(uuidString: slice.id),
+                  let budget = categoryBudgets[id], budget > 0 else { return nil }
+            return BudgetProgressItem(
+                id: id, name: slice.name,
+                budgetAmount: budget, spentAmount: slice.total,
+                color: slice.color
+            )
+        }.sorted { $0.utilizationRatio > $1.utilizationRatio }
 
         // Monthly income vs expense
         var monthlyBuckets: [Date: (income: Int64, expense: Int64)] = [:]
