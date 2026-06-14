@@ -72,6 +72,19 @@ final class ChartsFeatureModel {
     var selectedRange: TimeRange = .thisMonth {
         didSet { guard oldValue != selectedRange else { return }; Task { await load() } }
     }
+    /// When set, data is loaded for this specific calendar month instead of `selectedRange`.
+    var selectedMonth: Date? {
+        didSet { guard oldValue != selectedMonth else { return }; Task { await load() } }
+    }
+
+    private var effectiveInterval: DateInterval? {
+        if let month = selectedMonth {
+            calendar.dateInterval(of: .month, for: month)
+        } else {
+            selectedRange.interval(calendar: calendar)
+        }
+    }
+
     var selectedCurrency: String? {
         didSet { guard oldValue != selectedCurrency else { return }; recompute() }
     }
@@ -121,12 +134,18 @@ final class ChartsFeatureModel {
     }
 
     func load() async {
+        // Pin the selection before any suspension so results from a superseded
+        // load are discarded rather than overwriting the current period's data.
+        let snapshotRange = selectedRange
+        let snapshotMonth = selectedMonth
+        let interval = snapshotMonth.map { calendar.dateInterval(of: .month, for: $0) }
+                       ?? snapshotRange.interval(calendar: calendar)
         state = .loading
         do {
             async let categories = fetchAllCategories()
-            let interval = selectedRange.interval(calendar: calendar)
             let transactions = try await transactionsRepository.allTransactions(start: interval?.start, end: interval?.end)
             let fetchedCategories = try await categories
+            guard selectedRange == snapshotRange, selectedMonth == snapshotMonth else { return }
             categoryNames = Dictionary(uniqueKeysWithValues: fetchedCategories.map { ($0.id, $0.name) })
             categoryBudgets = Dictionary(uniqueKeysWithValues: fetchedCategories.compactMap { cat in
                 guard let budget = cat.monthlyBudget else { return nil }

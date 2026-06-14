@@ -8,10 +8,20 @@ struct DashboardRootView: View {
     @State private var model = DashboardFeatureModel()
     @Environment(RootCoordinator.self) private var coordinator
     @AppStorage("dashboard.selectedRange") private var savedRangeRaw: String = TimeRange.thisMonth.rawValue
+    /// Stored as `timeIntervalSinceReferenceDate`; -1 is the nil sentinel (no custom month persisted).
+    @AppStorage("dashboard.customMonthTimestamp") private var savedCustomMonthTimestamp: Double = -1
 #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 #endif
     @State private var showCharts = false
+    @State private var showMonthPicker = false
+
+    private var monthPickerBinding: Binding<Date> {
+        Binding(
+            get: { model.selectedMonth ?? .now },
+            set: { model.selectedMonth = $0 }
+        )
+    }
 
     var body: some View {
         @Bindable var model = model
@@ -30,8 +40,12 @@ struct DashboardRootView: View {
                 }
 #endif
                 ToolbarItem(placement: .primaryAction) {
-                    TimeRangeMenu(selection: $model.selectedRange)
-                        .accessibilityIdentifier(AID.Dashboard.monthPickerButton)
+                    TimeRangeMenu(
+                        selection: $model.selectedRange,
+                        customMonth: $model.selectedMonth,
+                        isPickingMonth: $showMonthPicker
+                    )
+                    .accessibilityIdentifier(AID.Dashboard.monthPickerButton)
                 }
 #if os(iOS)
                 // Compact only: the split-view layout hosts the profile button in
@@ -52,10 +66,11 @@ struct DashboardRootView: View {
                 }
             }
             .task {
-                // Restore the saved range before the first load so launch fires a
-                // single fetch for the correct period. Setting the range drives the
-                // load via the model's `didSet`; otherwise load the default directly.
-                if let range = TimeRange(rawValue: savedRangeRaw), range != model.selectedRange {
+                // Restore saved selection before the first load. Custom month takes
+                // priority; otherwise fall back to the saved preset range.
+                if savedCustomMonthTimestamp != -1 {
+                    model.selectedMonth = Date(timeIntervalSinceReferenceDate: savedCustomMonthTimestamp)
+                } else if let range = TimeRange(rawValue: savedRangeRaw), range != model.selectedRange {
                     model.selectedRange = range
                 } else {
                     await model.loadIfNeeded()
@@ -64,10 +79,17 @@ struct DashboardRootView: View {
             .onChange(of: model.selectedRange) { _, newValue in
                 savedRangeRaw = newValue.rawValue
             }
+            .onChange(of: model.selectedMonth) { _, newValue in
+                savedCustomMonthTimestamp = newValue.map { $0.timeIntervalSinceReferenceDate } ?? -1
+            }
             .task(id: coordinator.pendingDashboardRange) {
                 if let range = coordinator.consumePendingDashboardRange() {
+                    model.selectedMonth = nil
                     model.selectedRange = range
                 }
+            }
+            .sheet(isPresented: $showMonthPicker) {
+                MonthYearPickerSheet(selectedDate: monthPickerBinding)
             }
             .refreshable {
                 await model.refresh()
