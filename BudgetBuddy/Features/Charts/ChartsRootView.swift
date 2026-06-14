@@ -2,6 +2,7 @@ import BudgetBuddySharedUI
 import SwiftUI
 import Charts
 import BudgetBuddyContracts
+import SwiftData
 
 struct ChartsRootView: View {
     @Environment(\.modelContext) private var modelContext
