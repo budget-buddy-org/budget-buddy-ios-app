@@ -98,6 +98,11 @@ struct CalculatorKeypad: View {
     @Binding var expression: MoneyExpression
     @Environment(\.locale) private var locale
 
+    /// Operator/equals/backspace glyph size and the operator-row height, scaled together with
+    /// Dynamic Type so the keys grow with the user's text size instead of staying fixed.
+    @ScaledMetric(relativeTo: .title3) private var operatorGlyphSize: CGFloat = 24
+    @ScaledMetric(relativeTo: .title3) private var operatorRowHeight: CGFloat = 46
+
     private var decimalSeparator: String { locale.decimalSeparator ?? "." }
 
     var body: some View {
@@ -145,10 +150,10 @@ struct CalculatorKeypad: View {
     /// A centered glyph for an operator/equals key, sized to fill the glass capsule.
     private func operatorKeyLabel(_ text: String) -> some View {
         Text(verbatim: text)
-            .font(.system(size: 24, weight: .medium, design: .rounded))
+            .font(.system(size: operatorGlyphSize, weight: .medium, design: .rounded))
             .foregroundStyle(.primary)
             .frame(maxWidth: .infinity)
-            .frame(height: 46)
+            .frame(height: operatorRowHeight)
             .contentShape(.capsule)
     }
 
@@ -198,7 +203,7 @@ struct CalculatorKeypad: View {
             expression.backspace()
         } label: {
             Image(systemName: "delete.left")
-                .font(.system(size: 24, weight: .regular))
+                .font(.system(size: operatorGlyphSize, weight: .regular))
                 .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity)
                 .contentShape(.rect)
         }
@@ -233,9 +238,13 @@ struct CalculatorKeypad: View {
 private struct KeyLabel: View {
     let text: String
 
+    /// Digit/decimal glyph size, scaled with Dynamic Type. The keys fill flexible-height
+    /// grid cells, so the glyph can grow without clipping.
+    @ScaledMetric(relativeTo: .title2) private var glyphSize: CGFloat = 28
+
     var body: some View {
         Text(verbatim: text)
-            .font(.system(size: 28, weight: .regular, design: .rounded))
+            .font(.system(size: glyphSize, weight: .regular, design: .rounded))
             .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity)
             .contentShape(.rect)
     }
