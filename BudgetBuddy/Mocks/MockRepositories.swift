@@ -74,6 +74,9 @@ extension Container {
         shared.transactionsRepository.register { MockTransactionsRepository() }
         shared.dashboardRepository.register { MockDashboardRepository() }
         shared.connectivityMonitor.register { MockConnectivityMonitor() }
+        // Rebuild the shared category store on the mock repository so demo/preview runs share
+        // one in-memory source of truth backed by mock data.
+        shared.categoryStore.register { CategoryStore(repository: MockCategoriesRepository()) }
     }
 }
 #endif

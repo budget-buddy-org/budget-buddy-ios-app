@@ -102,7 +102,7 @@ final class TransactionsFeatureModel {
     }
 
     private let transactionsRepository: TransactionsRepository
-    private let categoriesRepository: CategoriesRepository
+    private let categoryStore: CategoryStore
 
     private(set) var transactions: [BudgetBuddyContracts.Transaction] = []
 
@@ -112,7 +112,10 @@ final class TransactionsFeatureModel {
     /// future/past split is needed: anything dated beyond tomorrow never reaches the client.
     private(set) var groupedTransactions: [TransactionDay] = []
 
-    private(set) var categories: [BudgetBuddyContracts.Category] = []
+    /// The category collection backing the editor's picker, read straight from the shared
+    /// `CategoryStore` so categories created/edited on the Categories tab appear here, and a
+    /// category created inline here appears on that tab — without either screen going stale.
+    var categories: [BudgetBuddyContracts.Category] { categoryStore.categories }
     private(set) var viewState: ViewState = .idle
     private(set) var isRefreshing = false
     private(set) var isLoadingMore = false
@@ -127,6 +130,13 @@ final class TransactionsFeatureModel {
     var draftFilters: Filters = .empty
     private(set) var presentedSheet: Sheet?
     private(set) var deleteConfirmationID: UUID?
+    /// A discrete action the user just triggered (delete a row, open the editor) failed.
+    /// Surfaced as a native alert — see `errorAlert`. Distinct from `transientErrorMessage`
+    /// (background refresh failures shown as a toast) and inline field validation.
+    private(set) var actionErrorMessage: String?
+    /// A background refresh/pagination failed while existing data is still on screen. Surfaced
+    /// as a non-blocking toast — see `errorToast` — so a transient hiccup degrades gracefully.
+    private(set) var transientErrorMessage: String?
     var editorDraft = TransactionDraft()
     /// Snapshot of the draft as the editor was opened, used to detect unsaved edits
     /// (see `hasEditorChanges`). Captured in `presentCreate`/`presentEdit`.
@@ -135,10 +145,10 @@ final class TransactionsFeatureModel {
 
     init(
         transactionsRepository: TransactionsRepository? = nil,
-        categoriesRepository: CategoriesRepository? = nil
+        categoryStore: CategoryStore? = nil
     ) {
         self.transactionsRepository = transactionsRepository ?? Container.shared.transactionsRepository()
-        self.categoriesRepository = categoriesRepository ?? Container.shared.categoriesRepository()
+        self.categoryStore = categoryStore ?? Container.shared.categoryStore()
     }
 
     var canLoadMore: Bool {
@@ -228,8 +238,10 @@ final class TransactionsFeatureModel {
             rebuildGroupedTransactions()
         } catch {
             Logger.ui.error("transactions: loadMore error — \(error)")
+            // Existing pages are still valid — surface the failure as a transient toast rather
+            // than replacing the list, and leave the loaded content untouched.
             if case .loaded = viewState {
-                viewState = .error(.from(error))
+                transientErrorMessage = AppError.from(error).localizedDescription
             }
         }
     }
@@ -293,6 +305,7 @@ final class TransactionsFeatureModel {
         originalEditorDraft = editorDraft
         editorErrorMessage = nil
         presentedSheet = .editor(.create)
+        revalidateCategoriesInBackground()
     }
 
     func presentEdit(transactionID: UUID) async {
@@ -306,8 +319,11 @@ final class TransactionsFeatureModel {
             editorDraft = TransactionDraft(transaction: transaction)
             originalEditorDraft = editorDraft
             presentedSheet = .editor(.edit(transactionID))
+            revalidateCategoriesInBackground()
         } catch {
-            viewState = .error(.from(error))
+            // Opening the editor is a discrete action — report it via an alert and leave the
+            // list as-is, rather than replacing the whole screen with an error state.
+            actionErrorMessage = AppError.from(error).localizedDescription
         }
 
         isSaving = false
@@ -328,9 +344,9 @@ final class TransactionsFeatureModel {
         categoryCreationErrorMessage = nil
         defer { isSavingCategory = false }
         do {
-            let created = try await categoriesRepository.create(name: name, monthlyBudget: nil)
-            categories.append(created)
-            categories.sort { $0.name < $1.name }
+            // Create through the shared store so the new category is immediately visible on the
+            // Categories tab as well, then select it in the draft.
+            let created = try await categoryStore.create(name: name, monthlyBudget: nil)
             editorDraft.categoryId = created.id
             newCategoryName = ""
         } catch {
@@ -362,10 +378,24 @@ final class TransactionsFeatureModel {
             Logger.ui.error("transactions: delete error — \(error)")
             transactions = snapshot
             rebuildGroupedTransactions()
-            // Editor sheet isn't mounted for list-triggered deletes — route to viewState so
-            // the inline banner shows it (restored snapshot is non-empty). See issue #83.
-            viewState = .error(.from(error))
+            // Restore the loaded list (the optimistic removal may have flipped us to .loading
+            // when it emptied the list) and report the failed delete as a discrete-action alert.
+            viewState = .loaded
+            actionErrorMessage = AppError.from(error).localizedDescription
         }
+    }
+
+    func dismissActionError() {
+        actionErrorMessage = nil
+    }
+
+    func dismissTransientError() {
+        transientErrorMessage = nil
+    }
+
+    /// Clears the editor's save-failure message (surfaced as an alert over the editor sheet).
+    func dismissEditorError() {
+        editorErrorMessage = nil
     }
 
     func saveEditor() async {
@@ -403,13 +433,32 @@ final class TransactionsFeatureModel {
     }
 
     private func loadCategoriesIfNeeded() async {
-        guard categories.isEmpty else { return }
         do {
-            categories = try await categoriesRepository.fetchAll()
+            try await categoryStore.loadIfNeeded()
             categoriesErrorMessage = nil
         } catch {
-            categoriesErrorMessage = error.localizedDescription
+            categoriesErrorMessage = AppError.from(error).localizedDescription
         }
+    }
+
+    /// Re-fetches the category list through the shared store. The editor's picker must reflect
+    /// categories created or renamed on the Categories tab since this model last loaded, so
+    /// opening the editor revalidates in the background rather than trusting a stale cache.
+    private func refreshCategories() async {
+        do {
+            try await categoryStore.reload()
+            categoriesErrorMessage = nil
+        } catch {
+            // Keep the existing picker contents on a refresh failure; surface the notice inline.
+            categoriesErrorMessage = AppError.from(error).localizedDescription
+        }
+    }
+
+    /// Revalidates categories without blocking editor presentation: the sheet opens immediately
+    /// with whatever's cached (guaranteed non-empty by `loadCategoriesIfNeeded`), then the fresh
+    /// list lands a moment later.
+    private func revalidateCategoriesInBackground() {
+        Task { await refreshCategories() }
     }
 
     private func reloadAfterMutation() async {

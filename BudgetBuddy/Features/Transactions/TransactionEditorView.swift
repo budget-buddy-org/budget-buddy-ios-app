@@ -66,6 +66,9 @@ struct TransactionEditorView: View {
                     NewCategorySheet(model: model)
                 }
                 .onAppear(perform: setup)
+                // A failed save is a discrete action — report it via an alert over the editor
+                // rather than a footnote the user might tap past.
+                .errorAlert(message: editorErrorBinding)
 #if os(iOS)
                 .onChange(of: expression) {
                     model.editorDraft.amountMinorUnits = expression.minorUnits
@@ -76,6 +79,13 @@ struct TransactionEditorView: View {
                 }
 #endif
         }
+    }
+
+    private var editorErrorBinding: Binding<String?> {
+        Binding(
+            get: { model.editorErrorMessage },
+            set: { if $0 == nil { model.dismissEditorError() } }
+        )
     }
 
     // MARK: - Content
@@ -137,7 +147,9 @@ struct TransactionEditorView: View {
 
             Spacer(minLength: 12)
 
-            if let message = model.editorErrorMessage ?? model.categoriesErrorMessage {
+            // Save failures surface as an alert (see `.errorAlert`); only the degraded
+            // category-load notice stays inline here.
+            if let message = model.categoriesErrorMessage {
                 Label(message, systemImage: "exclamationmark.triangle")
                     .font(.footnote)
                     .foregroundStyle(.orange)
@@ -384,13 +396,7 @@ struct TransactionEditorView: View {
                         .foregroundStyle(.orange)
                 }
             }
-
-            if let message = model.editorErrorMessage {
-                Section {
-                    Label(message, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
-                }
-            }
+            // Save failures surface as an alert (see `.errorAlert`), not an inline section.
         }
 #if os(macOS)
         .formStyle(.grouped)
@@ -677,6 +683,6 @@ private struct NewCategorySheet: View {
 #Preview {
     TransactionEditorView(model: TransactionsFeatureModel(
         transactionsRepository: MockTransactionsRepository(),
-        categoriesRepository: MockCategoriesRepository()
+        categoryStore: CategoryStore(repository: MockCategoriesRepository())
     ))
 }

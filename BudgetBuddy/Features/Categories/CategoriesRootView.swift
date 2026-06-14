@@ -30,25 +30,40 @@ struct CategoriesRootView: View {
             .refreshable {
                 await model.refresh()
             }
-            .confirmationDialog(
+            .destructiveConfirmation(
                 "Delete this category?",
                 isPresented: deleteDialogBinding,
-                titleVisibility: .visible
+                message: "This action cannot be undone."
             ) {
-                Button("Delete", role: .destructive) {
-                    Task {
-                        await model.confirmDelete()
-                    }
+                // Capture the ID synchronously here — the binding setter fires
+                // after this action, so cancelDelete() can't race us.
+                if let id = model.deleteConfirmationID {
+                    Task { await model.confirmDelete(categoryId: id) }
                 }
-                Button("Cancel", role: .cancel) {
-                    model.cancelDelete()
-                }
-            } message: {
-                Text("This action cannot be undone.")
+            }
+            // Discrete action failures (a failed delete, or failing to open the editor) → alert.
+            .errorAlert(message: actionErrorBinding)
+            // Background refresh/pagination failures with data still on screen → transient toast.
+            .errorToast(message: transientErrorBinding) {
+                Task { await model.reload() }
             }
 #if os(macOS)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 #endif
+    }
+
+    private var actionErrorBinding: Binding<String?> {
+        Binding(
+            get: { model.actionErrorMessage },
+            set: { if $0 == nil { model.dismissActionError() } }
+        )
+    }
+
+    private var transientErrorBinding: Binding<String?> {
+        Binding(
+            get: { model.transientErrorMessage },
+            set: { if $0 == nil { model.dismissTransientError() } }
+        )
     }
 
     @ViewBuilder
@@ -58,7 +73,12 @@ struct CategoriesRootView: View {
             CategoriesSkeletonView()
         case .loading where model.categories.isEmpty:
             CategoriesSkeletonView()
-        case .empty:
+        // Gate the empty state on the *shared store* being empty, not just the cached viewState.
+        // A category created on another screen (e.g. the transaction editor) lands in the store
+        // and, via observation, re-renders this view — but a stale `.empty` snapshot would still
+        // hide it. Falling through to the list whenever categories actually exist keeps the two
+        // screens in sync.
+        case .empty where model.categories.isEmpty:
             ContentUnavailableView(
                 "No Categories",
                 systemImage: "tray",
@@ -70,12 +90,6 @@ struct CategoriesRootView: View {
             }
         default:
             List {
-                if case .error(let appError) = model.viewState, !model.categories.isEmpty {
-                    Section {
-                        InlineErrorBanner(appError: appError)
-                    }
-                }
-
                 Section {
                     ForEach(model.categories) { category in
                         CategoryRow(
@@ -90,17 +104,6 @@ struct CategoriesRootView: View {
                                 model.requestDelete(categoryId: category.id)
                             }
                         )
-                        .task {
-                            await model.loadMoreIfNeeded(currentItem: category)
-                        }
-                    }
-
-                    if model.isLoadingMore {
-                        HStack {
-                            Spacer()
-                            ProgressView()
-                            Spacer()
-                        }
                     }
                 }
             }
@@ -194,12 +197,22 @@ private struct CategoryRow: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("\(AID.Categories.categoryRow).\(category.name)")
         .swipeActions {
-            Button("Delete", role: .destructive, action: onDelete)
+            // Intentionally NOT `role: .destructive`: a destructive swipe action makes the
+            // List/UICollectionView animate the row out the moment the swipe commits, on the
+            // assumption the data is being deleted. But `onDelete` only *requests* confirmation —
+            // the actual removal is deferred behind the alert (and never happens on cancel). The
+            // pre-removed cell then mismatches the later data change and trips a `UICollectionView`
+            // "invalid number of items" batch-update assertion — a hard crash. Tinting red keeps
+            // the destructive affordance without the premature removal animation.
+            Button("Delete", action: onDelete)
+                .tint(.red)
             Button("Edit", action: onEdit)
                 .tint(.blue)
         }
         .contextMenu {
             Button("Edit", action: onEdit)
+            // Context menus don't drive collection-view row animations, so the destructive role
+            // is safe here and keeps the standard styling/semantics.
             Button("Delete", role: .destructive, action: onDelete)
         }
     }

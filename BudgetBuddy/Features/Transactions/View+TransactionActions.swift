@@ -1,3 +1,4 @@
+import BudgetBuddySharedUI
 import SwiftUI
 
 extension View {
@@ -17,26 +18,37 @@ private struct TransactionActionsModifier: ViewModifier {
             .sheet(item: editorSheetBinding) { _ in
                 TransactionEditorView(model: model)
             }
-            .confirmationDialog(
+            .destructiveConfirmation(
                 "Delete this transaction?",
                 isPresented: deleteDialogBinding,
-                titleVisibility: .visible,
-                actions: {
-                    Button("Delete", role: .destructive) {
-                        // Capture the ID synchronously here — the binding setter fires
-                        // after this action, so cancelDelete() can't race us.
-                        if let id = model.deleteConfirmationID {
-                            Task { await model.confirmDelete(transactionID: id) }
-                        }
-                    }
-                    Button("Cancel", role: .cancel) {
-                        // no-op: a .cancel button only needs to dismiss the dialog
-                    }
-                },
-                message: {
-                    Text("This action cannot be undone.")
+                message: "This action cannot be undone."
+            ) {
+                // Capture the ID synchronously here — the binding setter fires
+                // after this action, so cancelDelete() can't race us.
+                if let id = model.deleteConfirmationID {
+                    Task { await model.confirmDelete(transactionID: id) }
                 }
-            )
+            }
+            // Discrete action failures (a failed delete, or failing to open the editor) → alert.
+            .errorAlert(message: actionErrorBinding)
+            // Background refresh/pagination failures with data still on screen → transient toast.
+            .errorToast(message: transientErrorBinding) {
+                Task { await model.reload() }
+            }
+    }
+
+    private var actionErrorBinding: Binding<String?> {
+        Binding(
+            get: { model.actionErrorMessage },
+            set: { if $0 == nil { model.dismissActionError() } }
+        )
+    }
+
+    private var transientErrorBinding: Binding<String?> {
+        Binding(
+            get: { model.transientErrorMessage },
+            set: { if $0 == nil { model.dismissTransientError() } }
+        )
     }
 
     /// Only the editor cases of the model's sheet enum drive this binding; the filters

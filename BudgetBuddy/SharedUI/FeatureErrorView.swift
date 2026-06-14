@@ -27,20 +27,3 @@ struct FeatureErrorView: View {
         }
     }
 }
-
-/// Compact inline error shown inside a populated `List` when a refresh fails but
-/// existing data is still on screen — so a transient hiccup degrades gracefully
-/// instead of replacing the content with ``FeatureErrorView``.
-///
-/// Intended to be placed in its own `Section` at the top of the list.
-struct InlineErrorBanner: View {
-    let appError: AppError
-
-    var body: some View {
-        Label(
-            appError.isTransport ? "Service Unavailable" : appError.localizedDescription,
-            systemImage: appError.isTransport ? "exclamationmark.icloud" : "exclamationmark.triangle"
-        )
-        .foregroundStyle(.orange)
-    }
-}

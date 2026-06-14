@@ -49,6 +49,12 @@ extension Container {
         self { LiveCategoriesRepository(client: self.authenticatedContractsClient()) as CategoriesRepository }.singleton
     }
 
+    /// Single source of truth for the category collection, shared by the Categories tab and the
+    /// transaction editor's picker so edits propagate everywhere (see `CategoryStore`).
+    var categoryStore: Factory<CategoryStore> {
+        self { CategoryStore(repository: self.categoriesRepository()) }.singleton
+    }
+
     var transactionsRepository: Factory<TransactionsRepository> {
         self { LiveTransactionsRepository(client: self.authenticatedContractsClient()) as TransactionsRepository }.singleton
     }
