@@ -184,7 +184,6 @@ struct CategoryDonutChart: View {
                 centerLabel
             }
             .animation(.smooth, value: selectedSlice?.id)
-            .frame(height: 260)
         }
     }
 
@@ -242,7 +241,6 @@ struct IncomeExpenseBarChart: View {
                 AxisValueLabel(format: .dateTime.month(.abbreviated))
             }
         }
-        .frame(height: 240)
     }
 }
 
@@ -267,7 +265,6 @@ struct NetBalanceLineChart: View {
             .foregroundStyle(.blue)
             .interpolationMethod(.monotone)
         }
-        .frame(height: 240)
     }
 }
 
@@ -322,7 +319,157 @@ struct DailySpendingBarChart: View {
                 )
                 .foregroundStyle(AmountStyle.summaryColor(for: .expense))
             }
-            .frame(height: 220)
         }
+    }
+}
+
+// MARK: - Monthly spending trend
+
+struct MonthlySpendingLineChart: View {
+    let data: [ChartsFeatureModel.MonthlyIncomeExpense]
+    let currency: String
+
+    var body: some View {
+        if data.isEmpty {
+            ChartEmptyState(message: "No spending data in this period.")
+        } else {
+            Chart(data) { entry in
+                AreaMark(
+                    x: .value("Month", entry.month, unit: .month),
+                    y: .value("Expense", entry.expense)
+                )
+                .foregroundStyle(.orange.opacity(0.15))
+
+                LineMark(
+                    x: .value("Month", entry.month, unit: .month),
+                    y: .value("Expense", entry.expense)
+                )
+                .foregroundStyle(.orange)
+                .interpolationMethod(.monotone)
+            }
+            .chartXAxis {
+                AxisMarks(values: .stride(by: .month)) { _ in
+                    AxisValueLabel(format: .dateTime.month(.abbreviated))
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Budget progress
+
+struct BudgetProgressChart: View {
+    let items: [ChartsFeatureModel.BudgetProgressItem]
+    let currency: String
+
+    private func barColor(_ ratio: Double) -> Color {
+        ratio > 1.0 ? .red : ratio > 0.8 ? .orange : .green
+    }
+
+    var body: some View {
+        if items.isEmpty {
+            ChartEmptyState(message: "Set budgets on categories to see progress.")
+        } else {
+            Chart(items) { item in
+                BarMark(
+                    x: .value("Spent", item.spentAmount),
+                    y: .value("Category", item.name)
+                )
+                .foregroundStyle(barColor(item.utilizationRatio))
+                .cornerRadius(4)
+                .annotation(position: .trailing, alignment: .leading, spacing: 4) {
+                    Text(item.utilizationRatio, format: .percent.precision(.fractionLength(0)))
+                        .font(.caption)
+                        .foregroundStyle(barColor(item.utilizationRatio))
+                        .fontWeight(.medium)
+                }
+            }
+            // Scale x-axis to 120% of max budget so trailing annotations have room
+            .chartXScale(domain: 0...(items.map(\.budgetAmount).max().map { $0 * 6 / 5 } ?? 100))
+            .chartXAxis(.hidden)
+            .frame(height: CGFloat(items.count) * 44 + 8)
+        }
+    }
+}
+
+// MARK: - Savings rate trend
+
+struct SavingsRateTrendChart: View {
+    let data: [ChartsFeatureModel.MonthlyIncomeExpense]
+
+    private struct RatePoint: Identifiable {
+        var id: Date { month }
+        let month: Date
+        let rate: Double
+    }
+
+    private var points: [RatePoint] {
+        data.compactMap { entry in
+            guard entry.income > 0 else { return nil }
+            return RatePoint(
+                month: entry.month,
+                rate: Double(entry.income - entry.expense) / Double(entry.income)
+            )
+        }
+    }
+
+    var body: some View {
+        if points.isEmpty {
+            ChartEmptyState(message: "No income data in this period.")
+        } else {
+            Chart(points) { point in
+                AreaMark(
+                    x: .value("Month", point.month, unit: .month),
+                    y: .value("Rate", point.rate)
+                )
+                .foregroundStyle(.teal.opacity(0.15))
+
+                LineMark(
+                    x: .value("Month", point.month, unit: .month),
+                    y: .value("Rate", point.rate)
+                )
+                .foregroundStyle(.teal)
+                .interpolationMethod(.monotone)
+            }
+            .chartYAxis {
+                AxisMarks { value in
+                    if let rate = value.as(Double.self) {
+                        AxisValueLabel(rate.formatted(.percent.precision(.fractionLength(0))))
+                    }
+                    AxisGridLine()
+                }
+            }
+            .chartXAxis {
+                AxisMarks(values: .stride(by: .month)) { _ in
+                    AxisValueLabel(format: .dateTime.month(.abbreviated))
+                }
+            }
+            .chartYScale(domain: .automatic(includesZero: true))
+        }
+    }
+}
+
+// MARK: - Chart content factory
+
+/// Shared factory used by ChartsRootView and AddChartCatalogView (mini-previews).
+@ViewBuilder
+func chartContent(for type: ChartType, model: ChartsFeatureModel) -> some View {
+    switch type {
+    case .monthlySpending:
+        MonthlySpendingLineChart(data: model.monthlyIncomeExpense, currency: model.displayCurrency)
+    case .spendingByCategory:
+        CategoryDonutChart(slices: model.categoryBreakdown, currency: model.displayCurrency)
+    case .incomeVsExpense:
+        IncomeExpenseBarChart(data: model.monthlyIncomeExpense, currency: model.displayCurrency)
+    case .netBalance:
+        NetBalanceLineChart(points: model.netBalanceSeries, currency: model.displayCurrency)
+    case .topCategories:
+        TopCategoriesBarChart(slices: model.categoryBreakdown, currency: model.displayCurrency)
+    case .dailySpending:
+        DailySpendingBarChart(data: model.dailySpending, currency: model.displayCurrency)
+    case .budgetProgress:
+        BudgetProgressChart(items: model.budgetProgress, currency: model.displayCurrency)
+    case .savingsRate:
+        SavingsRateTrendChart(data: model.monthlyIncomeExpense)
     }
 }
