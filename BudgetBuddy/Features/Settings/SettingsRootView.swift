@@ -1,12 +1,16 @@
+import BudgetBuddyContracts
 import BudgetBuddySharedUI
 import FactoryKit
 import SwiftUI
 
 struct SettingsRootView: View {
     @Environment(RootCoordinator.self) private var coordinator
+    @Environment(UserPreferencesStore.self) private var userPreferencesStore
     @State private var model = SettingsFeatureModel()
     @State private var showDeleteAccountConfirmation = false
     @State private var deleteAccountError: String?
+    @State private var activePreferencesPicker: PreferencesPicker?
+    @State private var preferencesUpdateError: String?
 
     var body: some View {
         @Bindable var model = model
@@ -36,6 +40,10 @@ struct SettingsRootView: View {
                     }
                 }
                 .accessibilityIdentifier(AID.Settings.themePicker)
+            }
+
+            if coordinator.sessionState != .demo {
+                AccountPreferencesSection(activePicker: $activePreferencesPicker)
             }
 
             Section("Connectivity") {
@@ -112,15 +120,66 @@ struct SettingsRootView: View {
         }
         .appListStyle()
         .navigationTitle("Settings")
+        .sheet(item: $activePreferencesPicker) { picker in
+            preferencesPickerSheet(for: picker)
+        }
+        .alert(
+            "Update Preferences Failed",
+            isPresented: Binding(get: { preferencesUpdateError != nil }, set: { if !$0 { preferencesUpdateError = nil } }),
+            actions: { Button("OK", role: .cancel) { /* alert dismissal is handled by the role */ } },
+            message: { Text(preferencesUpdateError ?? "") }
+        )
         .alert(
             "Delete Account Failed",
             isPresented: Binding(get: { deleteAccountError != nil }, set: { if !$0 { deleteAccountError = nil } }),
-            actions: { Button("OK", role: .cancel) {} },
+            actions: { Button("OK", role: .cancel) { /* alert dismissal is handled by the role */ } },
             message: { Text(deleteAccountError ?? "") }
         )
 #if os(macOS)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 #endif
+    }
+
+    @ViewBuilder
+    private func preferencesPickerSheet(for picker: PreferencesPicker) -> some View {
+        if let prefs = userPreferencesStore.preferences {
+            switch picker {
+            case .currency:
+                CurrencyList(
+                    preselectedCurrency: Currency.find(code: prefs.currency),
+                    onSelection: { currency in
+                        activePreferencesPicker = nil
+                        savePreferences(language: prefs.language, currency: currency.code, timezone: prefs.timezone)
+                    }
+                )
+            case .language:
+                LanguagePickerSheet(
+                    selectedLanguage: prefs.language,
+                    onSelection: { language in
+                        activePreferencesPicker = nil
+                        savePreferences(language: language, currency: prefs.currency, timezone: prefs.timezone)
+                    }
+                )
+            case .timezone:
+                TimezonePickerSheet(
+                    selectedTimezone: prefs.timezone,
+                    onSelection: { timezone in
+                        activePreferencesPicker = nil
+                        savePreferences(language: prefs.language, currency: prefs.currency, timezone: timezone)
+                    }
+                )
+            }
+        }
+    }
+
+    private func savePreferences(language: String, currency: String, timezone: String) {
+        Task {
+            do {
+                try await userPreferencesStore.update(language: language, currency: currency, timezone: timezone)
+            } catch {
+                preferencesUpdateError = error.localizedDescription
+            }
+        }
     }
 }
 
@@ -151,4 +210,5 @@ private final class SettingsFeatureModel {
     NavigationStack { SettingsRootView() }
         .environment(RootCoordinator(connectivityMonitor: MockConnectivityMonitor()))
         .environment(AppLockCoordinator())
+        .environment(UserPreferencesStore(repository: MockUserPreferencesRepository()))
 }
