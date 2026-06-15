@@ -73,6 +73,14 @@ extension Container {
         self { UserDefaultsPreferencesStore() as PreferencesStore }.singleton
     }
 
+    var userPreferencesRepository: Factory<UserPreferencesRepository> {
+        self { LiveUserPreferencesRepository(client: self.authenticatedContractsClient()) as UserPreferencesRepository }.singleton
+    }
+
+    var userPreferencesStore: Factory<UserPreferencesStore> {
+        self { UserPreferencesStore() }.singleton
+    }
+
     var connectivityMonitor: Factory<ConnectivityMonitor> {
         self { NWConnectivityMonitor() as ConnectivityMonitor }.singleton
     }

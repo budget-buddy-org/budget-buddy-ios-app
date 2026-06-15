@@ -323,6 +323,8 @@ final class RootCoordinator {
         Container.shared.transactionsRepository.reset()
         Container.shared.dashboardRepository.reset()
         Container.shared.connectivityMonitor.reset()
+        Container.shared.userPreferencesRepository.reset()
+        Container.shared.userPreferencesStore.reset()
         resetSignedInState()
         sessionState = .signedOut
         Logger.core.info("rootCoordinator: exited demo mode")

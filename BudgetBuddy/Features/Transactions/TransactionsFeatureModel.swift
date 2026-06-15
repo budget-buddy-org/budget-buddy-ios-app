@@ -103,6 +103,7 @@ final class TransactionsFeatureModel {
 
     private let transactionsRepository: TransactionsRepository
     private let categoryStore: CategoryStore
+    private let userPreferencesStore: UserPreferencesStore
 
     private(set) var transactions: [BudgetBuddyContracts.Transaction] = []
 
@@ -145,10 +146,12 @@ final class TransactionsFeatureModel {
 
     init(
         transactionsRepository: TransactionsRepository? = nil,
-        categoryStore: CategoryStore? = nil
+        categoryStore: CategoryStore? = nil,
+        userPreferencesStore: UserPreferencesStore? = nil
     ) {
         self.transactionsRepository = transactionsRepository ?? Container.shared.transactionsRepository()
         self.categoryStore = categoryStore ?? Container.shared.categoryStore()
+        self.userPreferencesStore = userPreferencesStore ?? Container.shared.userPreferencesStore()
     }
 
     var canLoadMore: Bool {
@@ -583,7 +586,7 @@ final class TransactionsFeatureModel {
     }
 
     private var defaultCurrencyCode: String {
-        Locale.current.currency?.identifier ?? "USD"
+        userPreferencesStore.preferences?.currency ?? Locale.current.currency?.identifier ?? "USD"
     }
 }
 

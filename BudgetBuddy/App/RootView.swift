@@ -1,10 +1,12 @@
 import BudgetBuddyShared
 import BudgetBuddySharedUI
+import FactoryKit
 import SwiftUI
 
 struct RootView: View {
     @State private var coordinator = RootCoordinator()
     @State private var lockCoordinator = AppLockCoordinator()
+    @State private var userPreferencesStore = Container.shared.userPreferencesStore()
     @AppStorage("colorSchemePreference") private var colorSchemeRaw: String = ColorSchemePreference.system.rawValue
     @Environment(\.scenePhase) private var scenePhase
     @State private var backgroundedAt: Date?
@@ -37,6 +39,7 @@ struct RootView: View {
         }
         .environment(coordinator)
         .environment(lockCoordinator)
+        .environment(userPreferencesStore)
         .preferredColorScheme(colorScheme)
         .onOpenURL { url in
             guard let link = DeepLink(url: url) else { return }
@@ -46,11 +49,23 @@ struct RootView: View {
             await coordinator.start()
             coordinator.consumeStagedAppIntentHandoffIfNeeded()
             lockOnAuthenticatedLaunch()
+            if coordinator.sessionState == .authenticated {
+                await userPreferencesStore.loadIfNeeded()
+            }
         }
         .onChange(of: coordinator.sessionState) { _, newState in
-            if newState == .authenticated || newState == .demo {
+            switch newState {
+            case .authenticated:
                 coordinator.consumeStagedAppIntentHandoffIfNeeded()
                 lockOnAuthenticatedLaunch()
+                Task { await userPreferencesStore.loadIfNeeded() }
+            case .demo:
+                coordinator.consumeStagedAppIntentHandoffIfNeeded()
+                lockOnAuthenticatedLaunch()
+            case .signedOut, .sessionExpired:
+                userPreferencesStore.clear()
+            case .signingIn:
+                break
             }
         }
         .onChange(of: scenePhase) { _, newPhase in

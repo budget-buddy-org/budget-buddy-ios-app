@@ -112,6 +112,7 @@ final class ChartsFeatureModel {
 
     private let transactionsRepository: TransactionsRepository
     private let categoriesRepository: CategoriesRepository
+    private let userPreferencesStore: UserPreferencesStore
     private let calendar: Calendar
 
     /// All transactions loaded for the current range (across currencies).
@@ -122,10 +123,12 @@ final class ChartsFeatureModel {
     init(
         transactionsRepository: TransactionsRepository? = nil,
         categoriesRepository: CategoriesRepository? = nil,
+        userPreferencesStore: UserPreferencesStore? = nil,
         calendar: Calendar = .current
     ) {
         self.transactionsRepository = transactionsRepository ?? Container.shared.transactionsRepository()
         self.categoriesRepository = categoriesRepository ?? Container.shared.categoriesRepository()
+        self.userPreferencesStore = userPreferencesStore ?? Container.shared.userPreferencesStore()
         self.calendar = calendar
     }
 
@@ -155,7 +158,12 @@ final class ChartsFeatureModel {
 
             availableCurrencies = Set(transactions.map(\.currency)).sorted()
             if selectedCurrency == nil || !(availableCurrencies.contains(selectedCurrency ?? "")) {
-                selectedCurrency = mostCommonCurrency(in: transactions) ?? availableCurrencies.first
+                let preferred = userPreferencesStore.preferences?.currency
+                if let preferred, availableCurrencies.contains(preferred) {
+                    selectedCurrency = preferred
+                } else {
+                    selectedCurrency = mostCommonCurrency(in: transactions) ?? availableCurrencies.first
+                }
             }
             recompute()
         } catch let error as AppError {

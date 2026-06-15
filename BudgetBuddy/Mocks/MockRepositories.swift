@@ -57,6 +57,15 @@ nonisolated struct MockDashboardRepository: DashboardRepository {
     func fetchSummary(in _: DateInterval?) async throws -> DashboardSummary { .preview }
 }
 
+nonisolated struct MockUserPreferencesRepository: UserPreferencesRepository {
+    func fetchPreferences() async throws -> UserPreferences {
+        UserPreferences(language: "en", currency: "USD", timezone: TimeZone.current.identifier)
+    }
+    func updatePreferences(_ write: UserPreferencesWrite) async throws -> UserPreferences {
+        UserPreferences(language: write.language, currency: write.currency, timezone: write.timezone)
+    }
+}
+
 // MARK: - Mock ConnectivityMonitor
 
 final class MockConnectivityMonitor: ConnectivityMonitor, @unchecked Sendable {
@@ -74,9 +83,10 @@ extension Container {
         shared.transactionsRepository.register { MockTransactionsRepository() }
         shared.dashboardRepository.register { MockDashboardRepository() }
         shared.connectivityMonitor.register { MockConnectivityMonitor() }
-        // Rebuild the shared category store on the mock repository so demo/preview runs share
-        // one in-memory source of truth backed by mock data.
+        shared.userPreferencesRepository.register { MockUserPreferencesRepository() }
+        // Rebuild shared stores so demo/preview runs share one in-memory source of truth.
         shared.categoryStore.register { CategoryStore(repository: MockCategoriesRepository()) }
+        shared.userPreferencesStore.register { UserPreferencesStore(repository: MockUserPreferencesRepository()) }
     }
 }
 #endif
