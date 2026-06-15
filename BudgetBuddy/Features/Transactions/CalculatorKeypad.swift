@@ -92,26 +92,36 @@ struct CalculatorKeypad: View {
                 .accessibilityLabel("Equals")
                 .accessibilityIdentifier(AID.TransactionEditor.keyEquals)
             }
+            // Smoothly move the accent highlight as the pending operator changes.
+            .animation(.snappy(duration: 0.2), value: expression.activeOperator)
         }
     }
 
     private func operatorButton(_ op: MoneyExpression.Operator) -> some View {
-        Button {
+        let isActive = op == expression.activeOperator
+        return Button {
             expression.inputOperator(op)
         } label: {
-            operatorKeyLabel(op.rawValue)
+            operatorKeyLabel(op.rawValue, isActive: isActive)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .capsule)
+        // The pending operator gets an accent-tinted capsule so the keypad shows which
+        // operation is in flight, like a native calculator.
+        .glassEffect(
+            isActive ? .regular.tint(.accentColor).interactive() : .regular.interactive(),
+            in: .capsule
+        )
         .accessibilityLabel(accessibilityLabel(for: op))
+        .accessibilityAddTraits(isActive ? .isSelected : [])
         .accessibilityIdentifier(AID.TransactionEditor.key(operatorName(op)))
     }
 
-    /// A centered glyph for an operator/equals key, sized to fill the glass capsule.
-    private func operatorKeyLabel(_ text: String) -> some View {
+    /// A centered glyph for an operator/equals key, sized to fill the glass capsule. When the key
+    /// is the pending operator its glyph turns white for contrast against the accent fill.
+    private func operatorKeyLabel(_ text: String, isActive: Bool = false) -> some View {
         Text(verbatim: text)
             .font(.system(size: operatorGlyphSize, weight: .medium, design: .rounded))
-            .foregroundStyle(.primary)
+            .foregroundStyle(isActive ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
             .frame(maxWidth: .infinity)
             .frame(height: operatorRowHeight)
             .contentShape(.capsule)
