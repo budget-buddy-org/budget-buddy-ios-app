@@ -33,7 +33,27 @@ final class DashboardFeatureModel {
     /// Per-range summaries kept for the lifetime of the model so returning to a
     /// previously viewed range paints instantly (stale-while-revalidate) instead
     /// of flashing a skeleton through another full network round-trip.
-    private var cache: [TimeRange: DashboardSummary] = [:]
+    private var cache: [String: DashboardSummary] = [:]
+
+    /// Cache key for the current selection: a stable string that uniquely
+    /// identifies the active period (preset rawValue or a month/year pair).
+    private var cacheKey: String {
+        if let month = selectedMonth {
+            let comps = Calendar.current.dateComponents([.year, .month], from: month)
+            "month_\(comps.year ?? 0)_\(comps.month ?? 0)"
+        } else {
+            selectedRange.rawValue
+        }
+    }
+
+    /// Effective date interval used for all fetches.
+    private var effectiveInterval: DateInterval? {
+        if let month = selectedMonth {
+            Calendar.current.dateInterval(of: .month, for: month)
+        } else {
+            selectedRange.interval()
+        }
+    }
 
     /// Changing the range loads the new period. The setter drives loading (mirrors
     /// `ChartsFeatureModel`) so the view needs only a single first-load `.task`,
@@ -42,6 +62,14 @@ final class DashboardFeatureModel {
     var selectedRange: TimeRange = .thisMonth {
         didSet {
             guard oldValue != selectedRange else { return }
+            Task { await loadForCurrentRange() }
+        }
+    }
+
+    /// When set, data is loaded for this specific calendar month instead of `selectedRange`.
+    var selectedMonth: Date? {
+        didSet {
+            guard oldValue != selectedMonth else { return }
             Task { await loadForCurrentRange() }
         }
     }
@@ -58,11 +86,10 @@ final class DashboardFeatureModel {
         await loadForCurrentRange()
     }
 
-    /// Shows any cached summary for the current range immediately, then revalidates
-    /// quietly in the background; falls back to a skeleton-fronted load when the
-    /// range hasn't been seen yet.
+    /// Shows any cached summary for the current selection immediately, then revalidates
+    /// quietly in the background; falls back to a skeleton-fronted load on first visit.
     private func loadForCurrentRange() async {
-        if let cached = cache[selectedRange] {
+        if let cached = cache[cacheKey] {
             summary = cached
             viewState = cached.breakdowns.isEmpty ? .empty : .loaded
             await reload(silent: true)
@@ -78,20 +105,23 @@ final class DashboardFeatureModel {
     ///   `false`, the screen is cleared to a skeleton first so a fresh range never
     ///   shows another period's stale numbers.
     func reload(silent: Bool = false) async {
-        // Pin the range for this fetch. Range changes spawn their own (uncancelled)
+        // Pin the selection for this fetch. Changes spawn their own (uncancelled)
         // load tasks, so a slow in-flight request can resolve after the user has
-        // moved on — the `range == selectedRange` guards below drop those stale
-        // results instead of writing one period's data under another.
-        let range = selectedRange
-        Logger.ui.debug("dashboard: reload range=\(range.rawValue) silent=\(silent)")
+        // moved on — the guards below drop those stale results instead of writing
+        // one period's data under another.
+        let range    = selectedRange
+        let month    = selectedMonth
+        let key      = cacheKey
+        let interval = effectiveInterval          // pin before first await
+        Logger.ui.debug("dashboard: reload key=\(key) silent=\(silent)")
         if !silent {
             summary = nil
             viewState = .loading
         }
         do {
-            let result = try await repository.fetchSummary(in: range.interval())
-            cache[range] = result
-            guard range == selectedRange else { return }
+            let result = try await repository.fetchSummary(in: interval)
+            guard range == selectedRange, month == selectedMonth else { return }
+            cache[key] = result
             summary = result
             viewState = result.breakdowns.isEmpty ? .empty : .loaded
             Logger.ui.debug("dashboard: loaded summary")
@@ -103,7 +133,7 @@ final class DashboardFeatureModel {
             }
         } catch {
             Logger.ui.error("dashboard: reload error — \(error)")
-            guard range == selectedRange else { return }
+            guard range == selectedRange, month == selectedMonth else { return }
             // Keep existing data on screen when a refresh fails: surface a transient toast if a
             // summary is already showing, and only fall through to a full-screen error when
             // there's nothing to show.

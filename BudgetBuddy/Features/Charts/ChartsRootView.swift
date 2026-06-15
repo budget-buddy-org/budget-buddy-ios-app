@@ -9,11 +9,21 @@ struct ChartsRootView: View {
     @State private var model = ChartsFeatureModel()
     @State private var layoutStore: ChartLayoutStore?
     @State private var showEditDashboard = false
+    @State private var showMonthPicker = false
     @AppStorage("charts.selectedRange") private var savedRangeRaw: String = TimeRange.thisMonth.rawValue
+    /// Stored as timeIntervalSinceReferenceDate; -1 is the nil sentinel.
+    @AppStorage("charts.customMonthTimestamp") private var savedCustomMonthTimestamp: Double = -1
 
 #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 #endif
+
+    private var monthPickerBinding: Binding<Date> {
+        Binding(
+            get: { model.selectedMonth ?? .now },
+            set: { model.selectedMonth = $0 }
+        )
+    }
 
     var body: some View {
         @Bindable var model = model
@@ -21,8 +31,12 @@ struct ChartsRootView: View {
             .navigationTitle("Charts")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    TimeRangeMenu(selection: $model.selectedRange)
-                        .accessibilityIdentifier(AID.Charts.rangeMenuButton)
+                    TimeRangeMenu(
+                        selection: $model.selectedRange,
+                        customMonth: $model.selectedMonth,
+                        isPickingMonth: $showMonthPicker
+                    )
+                    .accessibilityIdentifier(AID.Charts.rangeMenuButton)
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button { showEditDashboard = true } label: {
@@ -35,7 +49,9 @@ struct ChartsRootView: View {
                 if layoutStore == nil {
                     layoutStore = ChartLayoutStore(modelContext: modelContext)
                 }
-                if let range = TimeRange(rawValue: savedRangeRaw), range != model.selectedRange {
+                if savedCustomMonthTimestamp != -1 {
+                    model.selectedMonth = Date(timeIntervalSinceReferenceDate: savedCustomMonthTimestamp)
+                } else if let range = TimeRange(rawValue: savedRangeRaw), range != model.selectedRange {
                     model.selectedRange = range
                 } else {
                     await model.loadIfNeeded()
@@ -43,6 +59,12 @@ struct ChartsRootView: View {
             }
             .onChange(of: model.selectedRange) { _, newValue in
                 savedRangeRaw = newValue.rawValue
+            }
+            .onChange(of: model.selectedMonth) { _, newValue in
+                savedCustomMonthTimestamp = newValue.map { $0.timeIntervalSinceReferenceDate } ?? -1
+            }
+            .sheet(isPresented: $showMonthPicker) {
+                MonthYearPickerSheet(selectedDate: monthPickerBinding)
             }
             .sheet(isPresented: $showEditDashboard) {
                 if let store = layoutStore {
