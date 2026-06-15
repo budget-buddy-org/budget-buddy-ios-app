@@ -87,8 +87,9 @@ struct CalculatorKeypad: View {
                 } label: {
                     operatorKeyLabel("=")
                 }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .capsule)
+                // The primary action: a prominent (accent) glass button sets it apart from the
+                // neutral operator keys, the native iOS 26 way.
+                .buttonStyle(.glassProminent)
                 .accessibilityLabel("Equals")
                 .accessibilityIdentifier(AID.TransactionEditor.keyEquals)
             }
@@ -101,20 +102,18 @@ struct CalculatorKeypad: View {
         } label: {
             operatorKeyLabel(op.rawValue)
         }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .buttonStyle(.glass)
         .accessibilityLabel(accessibilityLabel(for: op))
         .accessibilityIdentifier(AID.TransactionEditor.key(operatorName(op)))
     }
 
-    /// A centered glyph for an operator/equals key, sized to fill the glass capsule.
+    /// A centered glyph for an operator/equals key. The `.glass` / `.glassProminent` button
+    /// styles own the capsule shape, fill, press, and interactive highlight; this just sizes the
+    /// glyph and reserves an equal-width, tappable cell (min height keeps the 44pt target).
     private func operatorKeyLabel(_ text: String) -> some View {
         Text(verbatim: text)
             .font(.system(size: operatorGlyphSize, weight: .medium, design: .rounded))
-            .foregroundStyle(.primary)
-            .frame(maxWidth: .infinity)
-            .frame(height: operatorRowHeight)
-            .contentShape(.capsule)
+            .frame(maxWidth: .infinity, minHeight: operatorRowHeight)
     }
 
     private var digitGrid: some View {
