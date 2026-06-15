@@ -165,20 +165,34 @@ final class ChartLayoutStore {
         var reordered = cards
         reordered.move(fromOffsets: source, toOffset: destination)
         for (i, card) in reordered.enumerated() { card.sortOrder = i }
-        try? modelContext.save()
         cards = reordered
+        persist()
     }
 
     func toggleVisibility(for type: ChartType) {
         guard let index = cards.firstIndex(where: { $0.type == type }) else { return }
         cards[index].isVisible.toggle()
-        try? modelContext.save()
-        cards = cards
+        persist()
     }
 
     func setSize(_ size: ChartSize, for type: ChartType) {
-        guard let card = config(for: type) else { return }
-        card.sizeRaw = size.rawValue
+        guard let index = cards.firstIndex(where: { $0.type == type }) else { return }
+        cards[index].sizeRaw = size.rawValue
+        persist()
+    }
+
+    /// Saves the layout and republishes `cards`.
+    ///
+    /// `cards` holds `ChartCardConfig` reference types, so mutating a property of an
+    /// element (size/visibility/order) does not change the array value and therefore
+    /// does not fire `@Observable` invalidation for derived reads like `visibleCards`
+    /// or the grid layout. Assigning a fresh array is the single, documented point that
+    /// forces that invalidation — every mutator routes through here so none can forget
+    /// it (which previously left a size change without a relayout).
+    private func persist() {
         try? modelContext.save()
+        // A fresh array (rather than `cards = cards`) makes the republish unambiguous —
+        // the array value genuinely changes — and reads as intent, not a no-op.
+        cards = Array(cards)
     }
 }

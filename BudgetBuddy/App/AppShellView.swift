@@ -5,6 +5,7 @@ import FactoryKit
 struct AppShellView: View {
 
     @Environment(RootCoordinator.self) private var coordinator
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
@@ -23,6 +24,10 @@ struct AppShellView: View {
                 offlineBanner
             }
         }
+        // The animation lives on this always-present container, not on the banner: the
+        // banner is inserted/removed by the condition above, so an `.animation` attached
+        // to it would have no transaction to drive its insertion transition.
+        .animation(.spring(duration: 0.3), value: coordinator.connectivityMonitor.isConnected)
         .settingsSheet()
     }
 
@@ -34,8 +39,8 @@ struct AppShellView: View {
             .padding(.vertical, 10)
             .glassCapsule()
             .padding(.bottom, 8)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
-            .animation(.spring(duration: 0.3), value: coordinator.connectivityMonitor.isConnected)
+            // Reduce Motion swaps the upward slide for a plain fade.
+            .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
     }
 
 #if os(iOS)

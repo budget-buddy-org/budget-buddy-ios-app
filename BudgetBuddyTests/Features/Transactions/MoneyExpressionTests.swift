@@ -263,6 +263,33 @@ struct MoneyExpressionTests {
         expression.clear()
         #expect(expression.isEmpty)
         #expect(expression.minorUnits == nil)
+        #expect(expression.activeOperator == nil)
+    }
+
+    // MARK: - Active operator
+
+    @Test("active operator tracks the pending operation for keypad highlighting")
+    func activeOperatorTracksPending() {
+        var expression = MoneyExpression()
+        #expect(expression.activeOperator == nil)
+
+        expression.inputDigit(5)
+        #expect(expression.activeOperator == nil)
+
+        expression.inputOperator(.add)
+        #expect(expression.activeOperator == .add)
+
+        // Still pending while the right-hand operand is typed.
+        expression.inputDigit(3)
+        #expect(expression.activeOperator == .add)
+
+        // Chaining folds the result and swaps in the new operator.
+        expression.inputOperator(.multiply)
+        #expect(expression.activeOperator == .multiply)
+
+        // Evaluating clears the pending operator.
+        expression.evaluate()
+        #expect(expression.activeOperator == nil)
     }
 
     // MARK: - Seeding from minor units

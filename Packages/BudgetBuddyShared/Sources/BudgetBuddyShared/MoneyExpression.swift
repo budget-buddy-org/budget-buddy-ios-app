@@ -165,6 +165,10 @@ public struct MoneyExpression: Equatable, Sendable {
         entry.isEmpty && firstOperand == nil && pendingOperator == nil
     }
 
+    /// The operator awaiting a right-hand operand, surfaced so the keypad can highlight the
+    /// matching key. `nil` when no operation is pending.
+    public var activeOperator: Operator? { pendingOperator }
+
     /// The live numeric result, accounting for any pending operation.
     public var resultValue: Decimal {
         if let op = pendingOperator, let first = firstOperand {

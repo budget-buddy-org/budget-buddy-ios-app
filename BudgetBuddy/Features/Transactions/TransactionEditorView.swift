@@ -30,6 +30,8 @@ struct TransactionEditorView: View {
     @FocusState private var isNoteFocused: Bool
 #else
     @State private var amountText = ""
+    /// Large amount-field size on macOS/visionOS, scaled with Dynamic Type.
+    @ScaledMetric(relativeTo: .largeTitle) private var legacyAmountFontSize: CGFloat = 48
 #endif
     @State private var showCurrencyPicker = false
     @State private var showCategoryCreation = false
@@ -191,8 +193,7 @@ struct TransactionEditorView: View {
             AmountHeaderView(
                 expression: expression,
                 currencySymbol: currencySymbol,
-                amountColor: AmountStyle.color(for: model.editorDraft.type),
-                isActive: activeInput == .amount
+                amountColor: AmountStyle.color(for: model.editorDraft.type)
             )
             .padding(.vertical, 4)
         }
@@ -310,7 +311,7 @@ struct TransactionEditorView: View {
             showDatePicker = true
         } label: {
             Image(systemName: "calendar")
-                .font(.system(size: 22, weight: .medium))
+                .font(.title2.weight(.medium))
                 .frame(width: Self.actionHeight, height: Self.actionHeight)
         }
         .buttonStyle(ActionCircleButtonStyle())
@@ -406,7 +407,7 @@ struct TransactionEditorView: View {
     private var legacyAmountField: some View {
         @Bindable var model = model
         return TextField("", text: $amountText)
-            .font(.system(size: 48, weight: .bold, design: .rounded))
+            .font(.system(size: legacyAmountFontSize, weight: .bold, design: .rounded))
             .multilineTextAlignment(.center)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
@@ -414,7 +415,7 @@ struct TransactionEditorView: View {
             .overlay {
                 if amountText.isEmpty {
                     Text("0")
-                        .font(.system(size: 48, weight: .bold, design: .rounded))
+                        .font(.system(size: legacyAmountFontSize, weight: .bold, design: .rounded))
                         .foregroundStyle(.tertiary)
                         .allowsHitTesting(false)
                 }

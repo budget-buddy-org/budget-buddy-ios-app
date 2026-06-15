@@ -10,30 +10,23 @@ struct AmountHeaderView: View {
     let currencySymbol: String
     /// Foreground color for the emphasized amount (e.g. green for income).
     let amountColor: Color
-    /// Whether the calculator keypad is the active input (drives the caret).
-    let isActive: Bool
 
     @Environment(\.locale) private var locale
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .largeTitle) private var fontSize: CGFloat = 52
+    @ScaledMetric(relativeTo: .largeTitle) private var fontSize: Double = 52
 
     var body: some View {
         let display = expression.display(locale: locale)
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            // A hidden leading caret balances the trailing one so the amount stays optically
-            // centered whether or not the caret is visible.
-            caret.hidden()
-            label(for: display)
-                .lineLimit(1)
-                .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.4)
-            blinkingCaret
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Amount")
-        .accessibilityValue(accessibilityValue(for: display))
-        .accessibilityIdentifier(AID.TransactionEditor.amountField)
+        // No text caret: the amount is a calculator-driven readout, not a TextField, so a
+        // blinking cursor reads as non-native. The active keypad already signals where input goes.
+        label(for: display)
+            .lineLimit(1)
+            .multilineTextAlignment(.center)
+            .minimumScaleFactor(0.4)
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Amount")
+            .accessibilityValue(accessibilityValue(for: display))
+            .accessibilityIdentifier(AID.TransactionEditor.amountField)
     }
 
     private func label(for display: MoneyExpression.Display) -> Text {
@@ -48,39 +41,6 @@ struct AmountHeaderView: View {
             combined = amount
         }
         return combined.font(.system(size: fontSize, weight: .bold, design: .rounded))
-    }
-
-    /// The trailing caret. It shows only while the keypad is the active input, and blinks with the
-    /// system text-cursor cadence — a solid hold followed by a quick fade — rather than the
-    /// continuous pulse of a `repeatForever` animation. `phaseAnimator` drives the loop natively, so
-    /// there's no manual timer to keep in sync. Reduce Motion holds the caret steady.
-    @ViewBuilder
-    private var blinkingCaret: some View {
-        if isActive {
-            if reduceMotion {
-                caret
-            } else {
-                caret.phaseAnimator([true, false]) { view, visible in
-                    view.opacity(visible ? 1 : 0)
-                } animation: { visible in
-                    // Branch on the phase so each side holds before a quick fade — and hold the
-                    // visible state a touch longer than the hidden one, like the native caret which
-                    // sits on noticeably longer than off.
-                    visible
-                        ? .easeInOut(duration: 0.15).delay(0.35)   // hold blank, then fade in
-                        : .easeInOut(duration: 0.15).delay(0.5)    // hold solid, then fade out
-                }
-            }
-        } else {
-            caret.hidden()
-        }
-    }
-
-    private var caret: some View {
-        Capsule()
-            .fill(.tint)
-            .frame(width: 2, height: fontSize * 0.7)
-            .accessibilityHidden(true)
     }
 
     private func accessibilityValue(for display: MoneyExpression.Display) -> String {
@@ -98,6 +58,13 @@ struct CalculatorKeypad: View {
     @Binding var expression: MoneyExpression
     @Environment(\.locale) private var locale
 
+    /// Operator/equals/backspace glyph size and the operator-row height, scaled together with
+    /// Dynamic Type so the keys grow with the user's text size instead of staying fixed.
+    @ScaledMetric(relativeTo: .title3) private var operatorGlyphSize: Double = 24
+    // Kept as CGFloat: it feeds `.frame(height:)`, whose optional parameter doesn't accept the
+    // implicit Double→CGFloat bridge.
+    @ScaledMetric(relativeTo: .title3) private var operatorRowHeight: CGFloat = 46
+
     private var decimalSeparator: String { locale.decimalSeparator ?? "." }
 
     var body: some View {
@@ -108,7 +75,11 @@ struct CalculatorKeypad: View {
         .padding(.horizontal, 12)
         .padding(.top, 10)
         .padding(.bottom, 4)
-        .sensoryFeedback(.selection, trigger: expression)
+        .sensoryFeedback(trigger: expression) { old, new in
+            // A firmer tick when the amount is emptied (long-press clear, or deleting the last
+            // digit); the lighter selection tick for every other keystroke.
+            (!old.isEmpty && new.isEmpty) ? .impact(flexibility: .rigid) : .selection
+        }
     }
 
     private var operatorRow: some View {
@@ -127,28 +98,38 @@ struct CalculatorKeypad: View {
                 .accessibilityLabel("Equals")
                 .accessibilityIdentifier(AID.TransactionEditor.keyEquals)
             }
+            // Smoothly move the accent highlight as the pending operator changes.
+            .animation(.snappy(duration: 0.2), value: expression.activeOperator)
         }
     }
 
     private func operatorButton(_ op: MoneyExpression.Operator) -> some View {
-        Button {
+        let isActive = op == expression.activeOperator
+        return Button {
             expression.inputOperator(op)
         } label: {
-            operatorKeyLabel(op.rawValue)
+            operatorKeyLabel(op.rawValue, isActive: isActive)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .capsule)
+        // The pending operator gets an accent-tinted capsule so the keypad shows which
+        // operation is in flight, like a native calculator.
+        .glassEffect(
+            isActive ? .regular.tint(.accentColor).interactive() : .regular.interactive(),
+            in: .capsule
+        )
         .accessibilityLabel(accessibilityLabel(for: op))
+        .accessibilityAddTraits(isActive ? .isSelected : [])
         .accessibilityIdentifier(AID.TransactionEditor.key(operatorName(op)))
     }
 
-    /// A centered glyph for an operator/equals key, sized to fill the glass capsule.
-    private func operatorKeyLabel(_ text: String) -> some View {
+    /// A centered glyph for an operator/equals key, sized to fill the glass capsule. When the key
+    /// is the pending operator its glyph turns white for contrast against the accent fill.
+    private func operatorKeyLabel(_ text: String, isActive: Bool = false) -> some View {
         Text(verbatim: text)
-            .font(.system(size: 24, weight: .medium, design: .rounded))
-            .foregroundStyle(.primary)
+            .font(.system(size: operatorGlyphSize, weight: .medium, design: .rounded))
+            .foregroundStyle(isActive ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
             .frame(maxWidth: .infinity)
-            .frame(height: 46)
+            .frame(height: operatorRowHeight)
             .contentShape(.capsule)
     }
 
@@ -198,12 +179,23 @@ struct CalculatorKeypad: View {
             expression.backspace()
         } label: {
             Image(systemName: "delete.left")
-                .font(.system(size: 24, weight: .regular))
+                .font(.system(size: operatorGlyphSize, weight: .regular))
                 .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity)
                 .contentShape(.rect)
         }
         .buttonStyle(DigitKeyStyle())
+        // Touch and hold clears the whole amount, like a keypad's delete key. A quick tap still
+        // deletes one character via the button action; on a hold, `clear()` empties the
+        // expression first, so the trailing tap (if any) no-ops on the now-empty value.
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.4).onEnded { _ in
+                expression.clear()
+            }
+        )
         .accessibilityLabel("Delete")
+        .accessibilityHint("Touch and hold to clear all")
+        // VoiceOver can't hold the key, so expose the clear as a named rotor action.
+        .accessibilityAction(named: "Clear All") { expression.clear() }
         .accessibilityIdentifier(AID.TransactionEditor.keyBackspace)
     }
 
@@ -233,9 +225,13 @@ struct CalculatorKeypad: View {
 private struct KeyLabel: View {
     let text: String
 
+    /// Digit/decimal glyph size, scaled with Dynamic Type. The keys fill flexible-height
+    /// grid cells, so the glyph can grow without clipping.
+    @ScaledMetric(relativeTo: .title2) private var glyphSize: Double = 28
+
     var body: some View {
         Text(verbatim: text)
-            .font(.system(size: 28, weight: .regular, design: .rounded))
+            .font(.system(size: glyphSize, weight: .regular, design: .rounded))
             .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity)
             .contentShape(.rect)
     }
@@ -257,8 +253,7 @@ private struct DigitKeyStyle: ButtonStyle {
         AmountHeaderView(
             expression: expression,
             currencySymbol: "€",
-            amountColor: .primary,
-            isActive: true
+            amountColor: .primary
         )
         .padding(.vertical, 40)
         Spacer()

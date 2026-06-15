@@ -223,6 +223,8 @@ struct IncomeExpenseBarChart: View {
                 )
                 .position(by: .value("Type", "Income"))
                 .foregroundStyle(AmountStyle.summaryColor(for: .income))
+                .accessibilityLabel("\(markMonthLabel(entry.month)), Income")
+                .accessibilityValue(markAmountLabel(entry.income, currency: currency))
 
                 BarMark(
                     x: .value("Month", entry.month, unit: .month),
@@ -230,6 +232,8 @@ struct IncomeExpenseBarChart: View {
                 )
                 .position(by: .value("Type", "Expense"))
                 .foregroundStyle(AmountStyle.summaryColor(for: .expense))
+                .accessibilityLabel("\(markMonthLabel(entry.month)), Expense")
+                .accessibilityValue(markAmountLabel(entry.expense, currency: currency))
             }
         }
         .chartForegroundStyleScale([
@@ -257,6 +261,8 @@ struct NetBalanceLineChart: View {
                 y: .value("Net", point.cumulativeNet)
             )
             .foregroundStyle(.blue.opacity(0.15))
+            // The line carries the VoiceOver reading; hide the fill so each point isn't announced twice.
+            .accessibilityHidden(true)
 
             LineMark(
                 x: .value("Date", point.date),
@@ -264,6 +270,8 @@ struct NetBalanceLineChart: View {
             )
             .foregroundStyle(.blue)
             .interpolationMethod(.monotone)
+            .accessibilityLabel(markDayLabel(point.date))
+            .accessibilityValue(markAmountLabel(point.cumulativeNet, currency: currency))
         }
     }
 }
@@ -288,6 +296,8 @@ struct TopCategoriesBarChart: View {
                     y: .value("Category", slice.name)
                 )
                 .foregroundStyle(slice.color)
+                .accessibilityLabel(slice.name)
+                .accessibilityValue(markAmountLabel(slice.total, currency: currency))
                 .annotation(position: .trailing, alignment: .leading) {
                     Text(TransactionAmountFormatter.string(fromMinorUnits: slice.total, currencyCode: currency))
                         .font(.caption)
@@ -318,6 +328,8 @@ struct DailySpendingBarChart: View {
                     y: .value("Expense", entry.expense)
                 )
                 .foregroundStyle(AmountStyle.summaryColor(for: .expense))
+                .accessibilityLabel(markDayLabel(entry.day))
+                .accessibilityValue(markAmountLabel(entry.expense, currency: currency))
             }
         }
     }
@@ -339,6 +351,7 @@ struct MonthlySpendingLineChart: View {
                     y: .value("Expense", entry.expense)
                 )
                 .foregroundStyle(.orange.opacity(0.15))
+                .accessibilityHidden(true)
 
                 LineMark(
                     x: .value("Month", entry.month, unit: .month),
@@ -346,6 +359,8 @@ struct MonthlySpendingLineChart: View {
                 )
                 .foregroundStyle(.orange)
                 .interpolationMethod(.monotone)
+                .accessibilityLabel(markMonthLabel(entry.month))
+                .accessibilityValue(markAmountLabel(entry.expense, currency: currency))
             }
             .chartXAxis {
                 AxisMarks(values: .stride(by: .month)) { _ in
@@ -362,8 +377,18 @@ struct BudgetProgressChart: View {
     let items: [ChartsFeatureModel.BudgetProgressItem]
     let currency: String
 
+    /// When set, the user can't rely on the red/orange/green bar color to spot an
+    /// over-budget category, so a warning glyph is added beside the percentage.
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
+
     private func barColor(_ ratio: Double) -> Color {
-        ratio > 1.0 ? .red : ratio > 0.8 ? .orange : .green
+        if ratio > 1.0 {
+            .red
+        } else if ratio > 0.8 {
+            .orange
+        } else {
+            .green
+        }
     }
 
     var body: some View {
@@ -377,11 +402,20 @@ struct BudgetProgressChart: View {
                 )
                 .foregroundStyle(barColor(item.utilizationRatio))
                 .cornerRadius(4)
+                .accessibilityLabel(item.name)
+                .accessibilityValue(accessibilityValue(for: item))
                 .annotation(position: .trailing, alignment: .leading, spacing: 4) {
-                    Text(item.utilizationRatio, format: .percent.precision(.fractionLength(0)))
-                        .font(.caption)
-                        .foregroundStyle(barColor(item.utilizationRatio))
-                        .fontWeight(.medium)
+                    HStack(spacing: 2) {
+                        if differentiateWithoutColor, item.utilizationRatio > 1.0 {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .imageScale(.small)
+                                .accessibilityHidden(true)
+                        }
+                        Text(item.utilizationRatio, format: .percent.precision(.fractionLength(0)))
+                            .fontWeight(.medium)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(barColor(item.utilizationRatio))
                 }
             }
             // Scale x-axis to 120% of max budget so trailing annotations have room
@@ -389,6 +423,14 @@ struct BudgetProgressChart: View {
             .chartXAxis(.hidden)
             .frame(height: CGFloat(items.count) * 44 + 8)
         }
+    }
+
+    /// Spoken budget status, e.g. "$120 of $100, 120%".
+    private func accessibilityValue(for item: ChartsFeatureModel.BudgetProgressItem) -> String {
+        let spent = markAmountLabel(item.spentAmount, currency: currency)
+        let budget = markAmountLabel(item.budgetAmount, currency: currency)
+        let percent = item.utilizationRatio.formatted(.percent.precision(.fractionLength(0)))
+        return "\(spent) of \(budget), \(percent)"
     }
 }
 
@@ -423,6 +465,7 @@ struct SavingsRateTrendChart: View {
                     y: .value("Rate", point.rate)
                 )
                 .foregroundStyle(.teal.opacity(0.15))
+                .accessibilityHidden(true)
 
                 LineMark(
                     x: .value("Month", point.month, unit: .month),
@@ -430,6 +473,8 @@ struct SavingsRateTrendChart: View {
                 )
                 .foregroundStyle(.teal)
                 .interpolationMethod(.monotone)
+                .accessibilityLabel(markMonthLabel(point.month))
+                .accessibilityValue(point.rate.formatted(.percent.precision(.fractionLength(0))))
             }
             .chartYAxis {
                 AxisMarks { value in
@@ -447,6 +492,23 @@ struct SavingsRateTrendChart: View {
             .chartYScale(domain: .automatic(includesZero: true))
         }
     }
+}
+
+// MARK: - Accessibility helpers
+
+/// Formats a minor-units amount for a chart mark's VoiceOver value.
+private func markAmountLabel(_ minorUnits: Int64, currency: String) -> String {
+    TransactionAmountFormatter.string(fromMinorUnits: minorUnits, currencyCode: currency)
+}
+
+/// Wide month + year for a monthly mark's VoiceOver label, e.g. "March 2026".
+private func markMonthLabel(_ date: Date) -> String {
+    date.formatted(.dateTime.month(.wide).year())
+}
+
+/// Wide month + day for a daily mark's VoiceOver label, e.g. "March 14".
+private func markDayLabel(_ date: Date) -> String {
+    date.formatted(.dateTime.month(.wide).day())
 }
 
 // MARK: - Chart content factory
