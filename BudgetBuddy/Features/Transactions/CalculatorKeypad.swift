@@ -12,7 +12,7 @@ struct AmountHeaderView: View {
     let amountColor: Color
 
     @Environment(\.locale) private var locale
-    @ScaledMetric(relativeTo: .largeTitle) private var fontSize: CGFloat = 52
+    @ScaledMetric(relativeTo: .largeTitle) private var fontSize: Double = 52
 
     var body: some View {
         let display = expression.display(locale: locale)
@@ -60,7 +60,9 @@ struct CalculatorKeypad: View {
 
     /// Operator/equals/backspace glyph size and the operator-row height, scaled together with
     /// Dynamic Type so the keys grow with the user's text size instead of staying fixed.
-    @ScaledMetric(relativeTo: .title3) private var operatorGlyphSize: CGFloat = 24
+    @ScaledMetric(relativeTo: .title3) private var operatorGlyphSize: Double = 24
+    // Kept as CGFloat: it feeds `.frame(height:)`, whose optional parameter doesn't accept the
+    // implicit Double→CGFloat bridge.
     @ScaledMetric(relativeTo: .title3) private var operatorRowHeight: CGFloat = 46
 
     private var decimalSeparator: String { locale.decimalSeparator ?? "." }
@@ -73,7 +75,11 @@ struct CalculatorKeypad: View {
         .padding(.horizontal, 12)
         .padding(.top, 10)
         .padding(.bottom, 4)
-        .sensoryFeedback(.selection, trigger: expression)
+        .sensoryFeedback(trigger: expression) { old, new in
+            // A firmer tick when the amount is emptied (long-press clear, or deleting the last
+            // digit); the lighter selection tick for every other keystroke.
+            (!old.isEmpty && new.isEmpty) ? .impact(flexibility: .rigid) : .selection
+        }
     }
 
     private var operatorRow: some View {
@@ -221,7 +227,7 @@ private struct KeyLabel: View {
 
     /// Digit/decimal glyph size, scaled with Dynamic Type. The keys fill flexible-height
     /// grid cells, so the glyph can grow without clipping.
-    @ScaledMetric(relativeTo: .title2) private var glyphSize: CGFloat = 28
+    @ScaledMetric(relativeTo: .title2) private var glyphSize: Double = 28
 
     var body: some View {
         Text(verbatim: text)
