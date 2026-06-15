@@ -168,7 +168,18 @@ struct CalculatorKeypad: View {
                 .contentShape(.rect)
         }
         .buttonStyle(DigitKeyStyle())
+        // Touch and hold clears the whole amount, like a keypad's delete key. A quick tap still
+        // deletes one character via the button action; on a hold, `clear()` empties the
+        // expression first, so the trailing tap (if any) no-ops on the now-empty value.
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.4).onEnded { _ in
+                expression.clear()
+            }
+        )
         .accessibilityLabel("Delete")
+        .accessibilityHint("Touch and hold to clear all")
+        // VoiceOver can't hold the key, so expose the clear as a named rotor action.
+        .accessibilityAction(named: "Clear All") { expression.clear() }
         .accessibilityIdentifier(AID.TransactionEditor.keyBackspace)
     }
 

@@ -71,6 +71,29 @@ final class TransactionEditorUITests: UITestCase {
         XCTAssertTrue(waitFor(app.navigationBars["Transactions"]), "Editor should dismiss after saving")
     }
 
+    func test_deleteKey_longPressClearsEntireAmount() {
+        navigateToTransactions()
+        openEditor()
+
+        enterAmount("42")
+
+        let amount = app.descendants(matching: .any)
+            .matching(identifier: "transactionEditor.amountField").firstMatch
+        XCTAssertTrue(waitFor(amount))
+        XCTAssertTrue((amount.value as? String ?? "").contains("42"),
+                      "Amount should reflect the typed digits before clearing")
+
+        // Touch and hold the delete key clears the whole amount; a quick tap removes one digit.
+        let backspace = app.buttons["transactionEditor.key.backspace"].firstMatch
+        XCTAssertTrue(waitFor(backspace))
+        backspace.press(forDuration: 0.7)
+
+        let cleared = NSPredicate(format: "value CONTAINS %@ AND NOT (value CONTAINS %@)", "0", "42")
+        let clearedExpectation = XCTNSPredicateExpectation(predicate: cleared, object: amount)
+        XCTAssertEqual(XCTWaiter().wait(for: [clearedExpectation], timeout: 3), .completed,
+                       "Long-press on delete should clear the amount back to the 0 placeholder")
+    }
+
     func test_cancel_dismissesEditor() {
         navigateToTransactions()
         openEditor()
