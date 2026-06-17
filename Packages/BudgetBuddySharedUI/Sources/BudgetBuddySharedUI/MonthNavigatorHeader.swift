@@ -1,25 +1,47 @@
 import SwiftUI
 
+/// A single month shown in the navigator strip, with its labels pre-formatted.
+///
+/// Date formatting is comparatively expensive, so the host builds (and caches)
+/// these once when the visible window changes rather than reformatting on every
+/// `body` pass. `isFuture` is baked in for the same reason; only "is this the
+/// selected month" is decided at render time (a cheap `id` comparison).
+public struct NavigatorMonth: Identifiable, Hashable, Sendable {
+    /// Start-of-month date; also the scroll identity.
+    public let id: Date
+    /// Compact label for an unselected chip, e.g. "Jun".
+    public let shortLabel: String
+    /// Full label for the selected chip / accessibility, e.g. "June 2026".
+    public let fullLabel: String
+    /// Whether the month is in the future (dimmed and unselectable in the strip).
+    public let isFuture: Bool
+
+    public init(id: Date, shortLabel: String, fullLabel: String, isFuture: Bool) {
+        self.id = id
+        self.shortLabel = shortLabel
+        self.fullLabel = fullLabel
+        self.isFuture = isFuture
+    }
+}
+
 /// On-page period navigator shown at the top of the Dashboard.
 ///
-/// Makes the active period unmistakable and scrubbing between months a
-/// first-class, spatial action: a horizontally scrolling **month strip** whose
-/// selected chip is emphasised as a Liquid Glass capsule and centred
-/// automatically. Tapping a neighbouring month selects it; tapping the selected
-/// chip opens a `Menu` (reusing ``TimeRangeMenuItems``) for preset ranges or a
-/// specific month. Future months are dimmed and disabled. A "This Month" pill
-/// appears whenever the navigator is off the current month.
+/// A horizontally scrolling **month strip** whose selected chip is emphasised as
+/// a Liquid Glass capsule and centred automatically. Tapping a neighbouring month
+/// selects it; tapping the selected chip opens a `Menu` (reusing
+/// ``TimeRangeMenuItems``) for preset ranges or a specific month. Future months
+/// are dimmed and disabled. A "This Month" pill appears whenever the navigator is
+/// off the current month.
 ///
 /// When a multi-month preset range (3M/6M/Year/All) is active the strip is
 /// replaced by a single centred range capsule — the same `Menu` — since a month
 /// strip can't express a range.
 ///
-/// This is a pure view: the host supplies the month list and current selection
-/// and receives `onSelectMonth` / `onThisMonth` callbacks.
+/// This is a pure view: the host supplies the (pre-formatted, cached) month list
+/// and current selection and receives `onSelectMonth` / `onThisMonth` callbacks.
 public struct MonthNavigatorHeader: View {
-    private let months: [Date]
-    private let selectedMonth: Date?
-    private let currentMonth: Date
+    private let months: [NavigatorMonth]
+    private let selectedMonthID: Date?
     private let isMonthSelection: Bool
     private let isViewingCurrentMonth: Bool
     private let rangeTitle: String
@@ -34,9 +56,8 @@ public struct MonthNavigatorHeader: View {
     @Binding private var isPickingMonth: Bool
 
     public init(
-        months: [Date],
-        selectedMonth: Date?,
-        currentMonth: Date,
+        months: [NavigatorMonth],
+        selectedMonthID: Date?,
         isMonthSelection: Bool,
         isViewingCurrentMonth: Bool,
         rangeTitle: String,
@@ -50,8 +71,7 @@ public struct MonthNavigatorHeader: View {
         onThisMonth: @escaping () -> Void
     ) {
         self.months = months
-        self.selectedMonth = selectedMonth
-        self.currentMonth = currentMonth
+        self.selectedMonthID = selectedMonthID
         self.isMonthSelection = isMonthSelection
         self.isViewingCurrentMonth = isViewingCurrentMonth
         self.rangeTitle = rangeTitle
@@ -89,14 +109,14 @@ public struct MonthNavigatorHeader: View {
 
     // MARK: - Month strip
 
-    private var scrollTarget: Date { selectedMonth ?? currentMonth }
+    private var scrollTarget: Date? { selectedMonthID ?? months.last?.id }
 
     private var monthStrip: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
-                    ForEach(months, id: \.self) { month in
-                        chip(for: month).id(month)
+                    ForEach(months) { month in
+                        chip(for: month).id(month.id)
                     }
                 }
                 .padding(.horizontal, 4)
@@ -104,18 +124,20 @@ public struct MonthNavigatorHeader: View {
             }
             .scrollIndicators(.hidden)
             .scrollTargetBehavior(.viewAligned)
-            .onAppear { proxy.scrollTo(scrollTarget, anchor: .center) }
-            .onChange(of: selectedMonth) { _, _ in
-                withAnimation(.snappy) { proxy.scrollTo(scrollTarget, anchor: .center) }
+            .onAppear {
+                if let target = scrollTarget { proxy.scrollTo(target, anchor: .center) }
+            }
+            .onChange(of: selectedMonthID) { _, _ in
+                guard let target = scrollTarget else { return }
+                withAnimation(.snappy) { proxy.scrollTo(target, anchor: .center) }
             }
         }
         .frame(height: 44)
     }
 
     @ViewBuilder
-    private func chip(for month: Date) -> some View {
-        let isSelected = isMonthSelection && month == selectedMonth
-        let isFuture = month > currentMonth
+    private func chip(for month: NavigatorMonth) -> some View {
+        let isSelected = isMonthSelection && month.id == selectedMonthID
 
         if isSelected {
             Menu {
@@ -126,9 +148,8 @@ public struct MonthNavigatorHeader: View {
                 )
             } label: {
                 HStack(spacing: 6) {
-                    Text(month.formatted(.dateTime.month(.wide).year()))
+                    Text(month.fullLabel)
                         .font(.headline)
-                        .contentTransition(.numericText())
                     Image(systemName: "chevron.down")
                         .font(.caption2.weight(.bold))
                         .foregroundStyle(.secondary)
@@ -140,36 +161,38 @@ public struct MonthNavigatorHeader: View {
             .buttonStyle(.plain)
             .glassEffect(.regular.interactive(), in: .capsule)
             .accessibilityIdentifier(menuAccessibilityIdentifier)
-            .accessibilityLabel(month.formatted(.dateTime.month(.wide).year()))
+            .accessibilityLabel(month.fullLabel)
             .accessibilityHint("Opens the period picker")
             .accessibilityAdjustableAction(stepSelection)
         } else {
             Button {
-                onSelectMonth(month)
+                onSelectMonth(month.id)
             } label: {
-                Text(month.formatted(.dateTime.month(.abbreviated)))
+                Text(month.shortLabel)
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(isFuture ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(month.isFuture ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.secondary))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                     .contentShape(.capsule)
             }
             .buttonStyle(.plain)
-            .disabled(isFuture)
+            .disabled(month.isFuture)
             .accessibilityIdentifier(chipAccessibilityIdentifier)
-            .accessibilityLabel(month.formatted(.dateTime.month(.wide).year()))
+            .accessibilityLabel(month.fullLabel)
         }
     }
 
     /// VoiceOver swipe up/down steps to the adjacent month within bounds.
     private func stepSelection(_ direction: AccessibilityAdjustmentDirection) {
-        guard let selected = selectedMonth, let index = months.firstIndex(of: selected) else { return }
+        guard let selectedMonthID,
+              let index = months.firstIndex(where: { $0.id == selectedMonthID })
+        else { return }
         switch direction {
         case .increment:
             let next = months.index(after: index)
-            if next < months.count, months[next] <= currentMonth { onSelectMonth(months[next]) }
+            if next < months.count, !months[next].isFuture { onSelectMonth(months[next].id) }
         case .decrement:
-            if index > 0 { onSelectMonth(months[index - 1]) }
+            if index > 0 { onSelectMonth(months[index - 1].id) }
         @unknown default:
             break
         }

@@ -13,7 +13,6 @@ struct DashboardRootView: View {
 #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 #endif
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showCharts = false
     @State private var showMonthPicker = false
 
@@ -37,15 +36,17 @@ struct DashboardRootView: View {
             }
     }
 
-    /// Steps one month in the given direction. The strip re-centres and the totals
-    /// roll via their own animations; a haptic fires from `sensoryFeedback`.
+    /// Steps one month in the given direction. The change is intentionally *not*
+    /// wrapped in `withAnimation`: animating the model mutation would also animate
+    /// the whole List rebuild. Instead each moving part animates itself — the strip
+    /// re-centres, the totals roll (`numericText`), the pill fades — which keeps the
+    /// expensive content swap off the animation transaction. A haptic fires from
+    /// `sensoryFeedback`.
     private func stepMonth(forward: Bool) {
         guard model.isMonthSelection,
               forward ? model.canGoToNextMonth : model.canGoToPreviousMonth
         else { return }
-        withAnimation(reduceMotion ? nil : .snappy) {
-            if forward { model.goToNextMonth() } else { model.goToPreviousMonth() }
-        }
+        if forward { model.goToNextMonth() } else { model.goToPreviousMonth() }
     }
 
     var body: some View {
@@ -55,8 +56,7 @@ struct DashboardRootView: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 MonthNavigatorHeader(
                     months: model.navigatorMonths,
-                    selectedMonth: model.displayedMonth,
-                    currentMonth: model.currentMonthStart,
+                    selectedMonthID: model.displayedMonth,
                     isMonthSelection: model.isMonthSelection,
                     isViewingCurrentMonth: model.isViewingCurrentMonth,
                     rangeTitle: model.selectedRange.title,
@@ -67,7 +67,7 @@ struct DashboardRootView: View {
                     chipAccessibilityIdentifier: AID.Dashboard.monthChip,
                     thisMonthAccessibilityIdentifier: AID.Dashboard.thisMonthButton,
                     onSelectMonth: { model.selectMonth($0) },
-                    onThisMonth: { withAnimation(reduceMotion ? nil : .snappy) { model.goToThisMonth() } }
+                    onThisMonth: { model.goToThisMonth() }
                 )
             }
             .sensoryFeedback(.selection, trigger: model.periodKey)

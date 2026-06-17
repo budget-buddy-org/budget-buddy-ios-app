@@ -205,11 +205,18 @@ final class DashboardFeatureModel {
         isMonthSelection && displayedMonth == currentMonthStart
     }
 
-    /// Month-start dates for the navigator strip: a fixed window of recent months up
-    /// to (and including) the current month, extended to cover the selected month if
-    /// it falls outside — e.g. a far-past or future month chosen via the picker. No
-    /// future months appear unless one is explicitly selected.
-    var navigatorMonths: [Date] {
+    // Cached so the ~36-element strip (with its per-month date formatting) is built
+    // only when the visible window actually changes — not on every `body` pass that
+    // happens to read `navigatorMonths` (e.g. each async summary update). Ignored by
+    // Observation so writing the cache from the getter doesn't invalidate views.
+    @ObservationIgnored private var navigatorMonthsCache: [NavigatorMonth] = []
+    @ObservationIgnored private var navigatorMonthsCacheKey = ""
+
+    /// Pre-formatted months for the navigator strip: a fixed window of recent months
+    /// up to (and including) the current month, extended to cover the selected month
+    /// if it falls outside — e.g. a far-past or future month chosen via the picker.
+    /// No future months appear unless one is explicitly selected.
+    var navigatorMonths: [NavigatorMonth] {
         let calendar = Calendar.current
         let current = currentMonthStart
         var lower = calendar.date(byAdding: .month, value: -35, to: current) ?? current
@@ -219,13 +226,24 @@ final class DashboardFeatureModel {
             if selected > upper { upper = selected }
         }
 
-        var months: [Date] = []
+        let key = "\(Int(lower.timeIntervalSinceReferenceDate))-\(Int(upper.timeIntervalSinceReferenceDate))"
+        if key == navigatorMonthsCacheKey { return navigatorMonthsCache }
+
+        var months: [NavigatorMonth] = []
         var cursor = lower
         while cursor <= upper {
-            months.append(cursor)
+            months.append(NavigatorMonth(
+                id: cursor,
+                shortLabel: cursor.formatted(.dateTime.month(.abbreviated)),
+                fullLabel: cursor.formatted(.dateTime.month(.wide).year()),
+                isFuture: cursor > current
+            ))
             guard let next = calendar.date(byAdding: .month, value: 1, to: cursor) else { break }
             cursor = next
         }
+
+        navigatorMonthsCache = months
+        navigatorMonthsCacheKey = key
         return months
     }
 
