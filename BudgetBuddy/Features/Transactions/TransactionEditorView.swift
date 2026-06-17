@@ -79,6 +79,13 @@ struct TransactionEditorView: View {
                     // Surrender the keypad to the system keyboard while editing the note.
                     if focused { activeInput = .note }
                 }
+                .onChange(of: model.editorDraft.currency) { _, newCurrency in
+                    // Rebuild the expression for the new currency's decimal scale, preserving
+                    // the displayed major-unit value (e.g. "500" stays "500" in JPY or KWD).
+                    expression = expression.converting(
+                        to: CurrencyFractionDigits.digits(for: newCurrency)
+                    )
+                }
 #endif
         }
     }
@@ -423,7 +430,10 @@ struct TransactionEditorView: View {
             .accessibilityLabel("Amount")
             .accessibilityIdentifier(AID.TransactionEditor.amountField)
             .onChange(of: amountText) { _, newValue in
-                model.editorDraft.amountMinorUnits = TransactionAmountFormatter.parseMinorUnits(newValue)
+                model.editorDraft.amountMinorUnits = TransactionAmountFormatter.parseMinorUnits(
+                    newValue,
+                    currencyCode: model.editorDraft.currency
+                )
             }
     }
 
@@ -513,11 +523,15 @@ struct TransactionEditorView: View {
             model.editorDraft.currency = "USD"
         }
 #if os(iOS)
-        expression = MoneyExpression(minorUnits: model.editorDraft.amountMinorUnits)
+        expression = MoneyExpression(
+            minorUnits: model.editorDraft.amountMinorUnits,
+            fractionDigits: CurrencyFractionDigits.digits(for: model.editorDraft.currency)
+        )
         activeInput = .amount
 #else
         amountText = TransactionAmountFormatter.editableString(
-            fromMinorUnits: model.editorDraft.amountMinorUnits
+            fromMinorUnits: model.editorDraft.amountMinorUnits,
+            currencyCode: model.editorDraft.currency
         )
 #endif
     }
@@ -539,7 +553,7 @@ struct TransactionEditorView: View {
             for: amount,
             against: TransactionWrite.amountRule,
             label: "Amount",
-            format: { TransactionAmountFormatter.decimalString(fromMinorUnits: $0) }
+            format: { TransactionAmountFormatter.decimalString(fromMinorUnits: $0, currencyCode: model.editorDraft.currency) }
         )
     }
 

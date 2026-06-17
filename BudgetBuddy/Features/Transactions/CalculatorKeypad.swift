@@ -170,6 +170,7 @@ struct CalculatorKeypad: View {
             KeyLabel(text: decimalSeparator)
         }
         .buttonStyle(DigitKeyStyle())
+        .disabled(!expression.allowsDecimalInput)
         .accessibilityLabel("Decimal separator")
         .accessibilityIdentifier(AID.TransactionEditor.keyDecimal)
     }
