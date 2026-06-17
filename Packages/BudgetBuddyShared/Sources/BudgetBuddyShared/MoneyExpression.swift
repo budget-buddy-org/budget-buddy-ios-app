@@ -36,10 +36,10 @@ public struct MoneyExpression: Equatable, Sendable {
         public let isPlaceholder: Bool
     }
 
-    /// Max fraction digits for money entry. Assumes 2-decimal currencies (EUR, USD, GBP, …);
-    /// zero-decimal (JPY) or 3-decimal (KWD) currencies would need a per-currency limit — and a
-    /// matching change to ``init(minorUnits:)``'s `/ 100` — if added later.
-    private static let fractionLimit = 2
+    /// ISO 4217 minor-unit decimal places for the active currency (USD/EUR → 2, JPY → 0, KWD → 3).
+    /// Controls the fraction-digit cap on entry and the minor-unit scale factor.
+    public let fractionDigits: Int
+
     /// Fixed locale for canonical (machine) parsing/serialization, independent of the user's region.
     private static let canonicalLocale = Locale(identifier: "en_US_POSIX")
 
@@ -53,7 +53,15 @@ public struct MoneyExpression: Equatable, Sendable {
     /// Set after `=`: the next digit starts a fresh entry rather than appending to the result.
     private var justEvaluated: Bool
 
-    public init() {
+    /// 10^`fractionDigits`: the factor between major-unit display values and API minor units.
+    private var scale: Decimal {
+        var s: Decimal = 1
+        for _ in 0..<fractionDigits { s *= 10 }
+        return s
+    }
+
+    public init(fractionDigits: Int = 2) {
+        self.fractionDigits = fractionDigits
         self.firstOperand = nil
         self.pendingOperator = nil
         self.entry = ""
@@ -62,10 +70,12 @@ public struct MoneyExpression: Equatable, Sendable {
 
     /// Seeds the expression from an existing committed amount (edit mode). A `nil` or zero value
     /// produces an empty entry so the editor opens on the `"0"` placeholder.
-    public init(minorUnits: Int64?) {
-        self.init()
+    public init(minorUnits: Int64?, fractionDigits: Int = 2) {
+        self.init(fractionDigits: fractionDigits)
         guard let minorUnits, minorUnits != 0 else { return }
-        let value = Decimal(minorUnits) / 100
+        var s: Decimal = 1
+        for _ in 0..<fractionDigits { s *= 10 }
+        let value = Decimal(minorUnits) / s
         entry = Self.canonicalString(value)
     }
 
@@ -77,7 +87,7 @@ public struct MoneyExpression: Equatable, Sendable {
         // Enforce the fraction-digit limit once a decimal separator is present.
         if let dotIndex = entry.firstIndex(of: ".") {
             let fractionCount = entry.distance(from: entry.index(after: dotIndex), to: entry.endIndex)
-            if fractionCount >= Self.fractionLimit { return }
+            if fractionCount >= fractionDigits { return }
         }
         // Collapse a lone leading zero ("0" -> "5"), but keep it for "0." fractions.
         if entry == "0" { entry = "" }
@@ -85,6 +95,7 @@ public struct MoneyExpression: Equatable, Sendable {
     }
 
     public mutating func inputDecimalSeparator() {
+        guard fractionDigits > 0 else { return }
         startFreshIfNeeded()
         if entry.isEmpty {
             entry = "0."
@@ -97,7 +108,7 @@ public struct MoneyExpression: Equatable, Sendable {
         justEvaluated = false
         if let pending = pendingOperator, let first = firstOperand, let rhs = currentEntryValue {
             // Chain: fold the completed `first op rhs` into the accumulator, then await the new rhs.
-            firstOperand = Self.evaluate(first, pending, rhs)
+            firstOperand = Self.evaluate(first, pending, rhs, fractionDigits: fractionDigits)
             entry = ""
         } else if let value = currentEntryValue {
             // First operator after typing a number.
@@ -118,7 +129,7 @@ public struct MoneyExpression: Equatable, Sendable {
         // subsequent digit continues the current entry (e.g. "25" then "=" then "3" → "253")
         // rather than wiping it.
         guard let op = pendingOperator, let first = firstOperand else { return }
-        let result = currentEntryValue.map { Self.evaluate(first, op, $0) } ?? first
+        let result = currentEntryValue.map { Self.evaluate(first, op, $0, fractionDigits: fractionDigits) } ?? first
         firstOperand = nil
         pendingOperator = nil
         entry = Self.canonicalString(result)
@@ -140,17 +151,17 @@ public struct MoneyExpression: Equatable, Sendable {
     }
 
     public mutating func clear() {
-        self = MoneyExpression()
+        self = MoneyExpression(fractionDigits: fractionDigits)
     }
 
     // MARK: - Output
 
-    /// The committed amount in minor units (cents), or `nil` when nothing has been entered or the
+    /// The committed amount in minor units, or `nil` when nothing has been entered or the
     /// result overflows `Int64`. Negative results (e.g. `5 − 10`) pass through for the editor's
     /// validation to reject.
     public var minorUnits: Int64? {
         if entry.isEmpty && firstOperand == nil { return nil }
-        var scaled = resultValue * 100
+        var scaled = resultValue * scale
         var rounded = Decimal()
         NSDecimalRound(&rounded, &scaled, 0, .plain)
         let number = NSDecimalNumber(decimal: rounded)
@@ -165,6 +176,10 @@ public struct MoneyExpression: Equatable, Sendable {
         entry.isEmpty && firstOperand == nil && pendingOperator == nil
     }
 
+    /// `true` when the active currency accepts fractional amounts (i.e. `fractionDigits > 0`).
+    /// The keypad uses this to disable the decimal separator key for zero-decimal currencies.
+    public var allowsDecimalInput: Bool { fractionDigits > 0 }
+
     /// The operator awaiting a right-hand operand, surfaced so the keypad can highlight the
     /// matching key. `nil` when no operation is pending.
     public var activeOperator: Operator? { pendingOperator }
@@ -173,21 +188,38 @@ public struct MoneyExpression: Equatable, Sendable {
     public var resultValue: Decimal {
         if let op = pendingOperator, let first = firstOperand {
             if let rhs = currentEntryValue {
-                return Self.evaluate(first, op, rhs)
+                return Self.evaluate(first, op, rhs, fractionDigits: fractionDigits)
             }
             return first
         }
         return currentEntryValue ?? firstOperand ?? 0
     }
 
+    /// Returns a new expression with the same displayed major-unit value but scaled for
+    /// `newFractionDigits`. Use when the user switches currencies mid-edit so "500" stays
+    /// "500" regardless of whether the new currency is JPY (0-decimal) or KWD (3-decimal).
+    public func converting(to newFractionDigits: Int) -> MoneyExpression {
+        guard !isEmpty else { return MoneyExpression(fractionDigits: newFractionDigits) }
+        var newScale: Decimal = 1
+        for _ in 0..<newFractionDigits { newScale *= 10 }
+        var scaled = resultValue * newScale
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &scaled, 0, .plain)
+        let n = NSDecimalNumber(decimal: rounded)
+        let fits = n.compare(NSDecimalNumber(value: Int64.max)) != .orderedDescending
+                && n.compare(NSDecimalNumber(value: Int64.min)) != .orderedAscending
+        let units: Int64? = (fits && rounded != 0) ? n.int64Value : nil
+        return MoneyExpression(minorUnits: units, fractionDigits: newFractionDigits)
+    }
+
     /// The render model for the amount header in the given locale.
     public func display(locale: Locale = .current) -> Display {
         if let op = pendingOperator, let first = firstOperand {
-            let lhs = Self.grouped(first, locale: locale)
+            let lhs = Self.grouped(first, locale: locale, fractionDigits: fractionDigits)
             let rhs = entry.isEmpty ? "" : entryFormatted(locale: locale)
             return Display(
                 expression: lhs + op.rawValue + rhs,
-                amount: Self.grouped(resultValue, locale: locale),
+                amount: Self.grouped(resultValue, locale: locale, fractionDigits: fractionDigits),
                 isPlaceholder: false
             )
         }
@@ -195,7 +227,7 @@ public struct MoneyExpression: Equatable, Sendable {
             return Display(expression: nil, amount: "0", isPlaceholder: true)
         }
         // Simple entry: show the raw entry (preserving a trailing separator / zeros as typed).
-        let amount = entry.isEmpty ? Self.grouped(firstOperand ?? 0, locale: locale)
+        let amount = entry.isEmpty ? Self.grouped(firstOperand ?? 0, locale: locale, fractionDigits: fractionDigits)
                                    : entryFormatted(locale: locale)
         return Display(expression: nil, amount: amount, isPlaceholder: false)
     }
@@ -219,20 +251,20 @@ public struct MoneyExpression: Equatable, Sendable {
         return Decimal(string: trimmed, locale: Self.canonicalLocale)
     }
 
-    private static func evaluate(_ lhs: Decimal, _ op: Operator, _ rhs: Decimal) -> Decimal {
+    private static func evaluate(_ lhs: Decimal, _ op: Operator, _ rhs: Decimal, fractionDigits: Int) -> Decimal {
         switch op {
-        case .add: return rounded(lhs + rhs)
-        case .subtract: return rounded(lhs - rhs)
-        case .multiply: return rounded(lhs * rhs)
-        case .divide: return rhs == 0 ? lhs : rounded(lhs / rhs)
+        case .add: return rounded(lhs + rhs, fractionDigits: fractionDigits)
+        case .subtract: return rounded(lhs - rhs, fractionDigits: fractionDigits)
+        case .multiply: return rounded(lhs * rhs, fractionDigits: fractionDigits)
+        case .divide: return rhs == 0 ? lhs : rounded(lhs / rhs, fractionDigits: fractionDigits)
         }
     }
 
-    /// Rounds to the money fraction limit (2 dp) to keep multiply/divide from drifting.
-    private static func rounded(_ value: Decimal) -> Decimal {
+    /// Rounds to `fractionDigits` decimal places to keep multiply/divide from drifting.
+    private static func rounded(_ value: Decimal, fractionDigits: Int) -> Decimal {
         var input = value
         var result = Decimal()
-        NSDecimalRound(&result, &input, fractionLimit, .plain)
+        NSDecimalRound(&result, &input, fractionDigits, .plain)
         return result
     }
 
@@ -241,13 +273,13 @@ public struct MoneyExpression: Equatable, Sendable {
         NSDecimalNumber(decimal: value).description(withLocale: canonicalLocale)
     }
 
-    /// Locale-formatted value with grouping and up to 2 trimmed fraction digits. Uses the
-    /// value-type `Decimal.FormatStyle` rather than a `NumberFormatter` so nothing is allocated
-    /// per call (the render loop calls this on every keypad tap); the system caches the underlying
-    /// ICU formatter internally.
-    private static func grouped(_ value: Decimal, locale: Locale) -> String {
+    /// Locale-formatted value with grouping and up to `fractionDigits` trimmed fraction digits.
+    /// Uses the value-type `Decimal.FormatStyle` rather than a `NumberFormatter` so nothing is
+    /// allocated per call (the render loop calls this on every keypad tap); the system caches the
+    /// underlying ICU formatter internally.
+    private static func grouped(_ value: Decimal, locale: Locale, fractionDigits: Int) -> String {
         value.formatted(
-            .number.locale(locale).grouping(.automatic).precision(.fractionLength(0...fractionLimit))
+            .number.locale(locale).grouping(.automatic).precision(.fractionLength(0...fractionDigits))
         )
     }
 

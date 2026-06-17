@@ -18,7 +18,7 @@ struct TransactionAmountFormatterTests {
         #expect(TransactionAmountFormatter.parseMinorUnits(input, locale: Self.posix) == nil)
     }
 
-    // MARK: - parseMinorUnits: valid numeric input
+    // MARK: - parseMinorUnits: valid numeric input (default 2-decimal scale)
 
     @Test("converts whole numbers to minor units (×100)")
     func parseWholeNumbers() {
@@ -98,7 +98,7 @@ struct TransactionAmountFormatterTests {
         #expect(!result.isEmpty)
     }
 
-    // MARK: - Round-trip
+    // MARK: - Round-trip (2-decimal default)
 
     @Test(
         "editableString output parses back to the original minor units",
@@ -107,6 +107,53 @@ struct TransactionAmountFormatterTests {
     func roundTrip(minorUnits: Int64) {
         let formatted = TransactionAmountFormatter.editableString(fromMinorUnits: minorUnits, locale: Self.posix)
         let parsed = TransactionAmountFormatter.parseMinorUnits(formatted, locale: Self.posix)
+        #expect(parsed == minorUnits)
+    }
+
+    // MARK: - Per-currency scaling
+
+    @Test("JPY (0-decimal): 500 JPY minor units == 500")
+    func parseJPY() {
+        #expect(TransactionAmountFormatter.parseMinorUnits("500", currencyCode: "JPY", locale: Self.posix) == 500)
+    }
+
+    @Test("USD (2-decimal): 5.25 USD → 525 minor units")
+    func parseUSD() {
+        #expect(TransactionAmountFormatter.parseMinorUnits("5.25", currencyCode: "USD", locale: Self.posix) == 525)
+    }
+
+    @Test("KWD (3-decimal): 5.250 KWD → 5250 minor units")
+    func parseKWD() {
+        #expect(TransactionAmountFormatter.parseMinorUnits("5.250", currencyCode: "KWD", locale: Self.posix) == 5250)
+    }
+
+    @Test("JPY string(fromMinorUnits:currencyCode:) formats 500 without decimal places")
+    func stringJPY() {
+        let result = TransactionAmountFormatter.string(fromMinorUnits: 500, currencyCode: "JPY")
+        #expect(result.contains("500"))
+        #expect(!result.contains("."))
+    }
+
+    @Test("USD (2-decimal): 525 minor units converts to 5.25 major units")
+    func decimalStringUSD() {
+        let result = TransactionAmountFormatter.decimalString(
+            fromMinorUnits: 525, currencyCode: "USD", locale: Self.posix
+        )
+        #expect(result == "5.25")
+    }
+
+    @Test("per-currency round-trip: editableString → parseMinorUnits", arguments: [
+        ("JPY", Int64(500)),
+        ("USD", Int64(525)),
+        ("KWD", Int64(5250)),
+    ])
+    func roundTripPerCurrency(currencyCode: String, minorUnits: Int64) {
+        let formatted = TransactionAmountFormatter.editableString(
+            fromMinorUnits: minorUnits, currencyCode: currencyCode, locale: Self.posix
+        )
+        let parsed = TransactionAmountFormatter.parseMinorUnits(
+            formatted, currencyCode: currencyCode, locale: Self.posix
+        )
         #expect(parsed == minorUnits)
     }
 }

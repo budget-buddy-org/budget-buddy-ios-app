@@ -74,14 +74,14 @@ struct MoneyExpressionTests {
         #expect(expression.minorUnits == 1200)
     }
 
-    @Test("caps fraction digits at two")
+    @Test("caps fraction digits at the currency limit")
     func capsFractionDigits() {
         var expression = MoneyExpression()
         expression.inputDigit(1)
         expression.inputDecimalSeparator()
         expression.inputDigit(2)
         expression.inputDigit(3)
-        expression.inputDigit(4) // ignored
+        expression.inputDigit(4) // ignored — 2-decimal limit
         #expect(expression.display(locale: Self.posix).amount == "1.23")
         #expect(expression.minorUnits == 123)
     }
@@ -198,7 +198,7 @@ struct MoneyExpressionTests {
         #expect(expression.minorUnits == 800)
     }
 
-    @Test("rounds division results to two fraction digits")
+    @Test("rounds division results to the currency's fraction-digit limit")
     func roundsDivision() {
         var expression = MoneyExpression()
         expression.inputDigit(1)
@@ -254,9 +254,9 @@ struct MoneyExpressionTests {
         #expect(expression.display(locale: Self.posix).amount == "250")
     }
 
-    @Test("clear resets to the empty state")
+    @Test("clear resets to the empty state, preserving fractionDigits")
     func clearResets() {
-        var expression = MoneyExpression()
+        var expression = MoneyExpression(fractionDigits: 3)
         expression.inputDigit(9)
         expression.inputOperator(.multiply)
         expression.inputDigit(9)
@@ -264,6 +264,7 @@ struct MoneyExpressionTests {
         #expect(expression.isEmpty)
         #expect(expression.minorUnits == nil)
         #expect(expression.activeOperator == nil)
+        #expect(expression.fractionDigits == 3)
     }
 
     // MARK: - Active operator
@@ -325,5 +326,86 @@ struct MoneyExpressionTests {
         expression.inputDigit(5)
         let german = expression.display(locale: Locale(identifier: "de_DE"))
         #expect(german.amount == "1,5")
+    }
+
+    // MARK: - Per-currency scaling
+
+    @Test("zero-decimal currency (JPY): decimal input is disabled and minor units equal the whole number")
+    func zeroDecimalCurrency() {
+        var expression = MoneyExpression(fractionDigits: 0)
+        expression.inputDigit(5)
+        expression.inputDigit(0)
+        expression.inputDigit(0)
+        #expect(expression.minorUnits == 500)
+        #expect(!expression.allowsDecimalInput)
+    }
+
+    @Test("zero-decimal currency ignores decimal separator input")
+    func zeroDecimalIgnoresSeparator() {
+        var expression = MoneyExpression(fractionDigits: 0)
+        expression.inputDigit(5)
+        expression.inputDecimalSeparator()
+        expression.inputDigit(0)
+        #expect(expression.display(locale: Self.posix).amount == "50")
+        #expect(expression.minorUnits == 50)
+    }
+
+    @Test("three-decimal currency (KWD): allows 3 fraction digits, minor units multiply by 1000")
+    func threeDecimalCurrency() {
+        var expression = MoneyExpression(fractionDigits: 3)
+        expression.inputDigit(5)
+        expression.inputDecimalSeparator()
+        expression.inputDigit(2)
+        expression.inputDigit(5)
+        expression.inputDigit(0)
+        #expect(expression.display(locale: Self.posix).amount == "5.250")
+        #expect(expression.minorUnits == 5250)
+        #expect(expression.allowsDecimalInput)
+    }
+
+    @Test("three-decimal currency caps at 3 fraction digits")
+    func threeDecimalCurrencyCaps() {
+        var expression = MoneyExpression(fractionDigits: 3)
+        expression.inputDigit(1)
+        expression.inputDecimalSeparator()
+        expression.inputDigit(2)
+        expression.inputDigit(3)
+        expression.inputDigit(4)
+        expression.inputDigit(5) // ignored
+        #expect(expression.display(locale: Self.posix).amount == "1.234")
+        #expect(expression.minorUnits == 1234)
+    }
+
+    @Test("seeds zero-decimal from minor units")
+    func seedsZeroDecimal() {
+        let expression = MoneyExpression(minorUnits: 500, fractionDigits: 0)
+        #expect(expression.display(locale: Self.posix).amount == "500")
+        #expect(expression.minorUnits == 500)
+    }
+
+    @Test("seeds three-decimal from minor units")
+    func seedsThreeDecimal() {
+        let expression = MoneyExpression(minorUnits: 5250, fractionDigits: 3)
+        #expect(expression.display(locale: Self.posix).amount == "5.25")
+        #expect(expression.minorUnits == 5250)
+    }
+
+    @Test("converting to zero-decimal preserves the displayed value")
+    func convertingToZeroDecimal() {
+        // 500 USD (minorUnits=50000, fractionDigits=2) → converting to JPY → minorUnits=500
+        let usd = MoneyExpression(minorUnits: 50000, fractionDigits: 2)
+        #expect(usd.display(locale: Self.posix).amount == "500")
+        let jpy = usd.converting(to: 0)
+        #expect(jpy.display(locale: Self.posix).amount == "500")
+        #expect(jpy.minorUnits == 500)
+        #expect(jpy.fractionDigits == 0)
+    }
+
+    @Test("converting empty expression preserves emptiness")
+    func convertingEmptyExpression() {
+        let empty = MoneyExpression(fractionDigits: 2)
+        let converted = empty.converting(to: 0)
+        #expect(converted.isEmpty)
+        #expect(converted.fractionDigits == 0)
     }
 }
