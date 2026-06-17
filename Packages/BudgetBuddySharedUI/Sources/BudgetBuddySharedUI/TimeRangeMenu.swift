@@ -32,30 +32,11 @@ public struct TimeRangeMenu: View {
 
     public var body: some View {
         Menu {
-            ForEach(TimeRange.allCases) { range in
-                Button {
-                    customMonth = nil
-                    selection = range
-                } label: {
-                    if customMonth == nil && selection == range {
-                        Label(range.title, systemImage: "checkmark")
-                    } else {
-                        Text(range.title)
-                    }
-                }
-            }
-
-            Divider()
-
-            Button {
-                isPickingMonth = true
-            } label: {
-                if let month = customMonth {
-                    Label(month.formatted(.dateTime.month(.wide).year()), systemImage: "checkmark")
-                } else {
-                    Label("Specific Month\u{2026}", systemImage: "calendar.badge.clock")
-                }
-            }
+            TimeRangeMenuItems(
+                selection: $selection,
+                customMonth: $customMonth,
+                isPickingMonth: $isPickingMonth
+            )
         } label: {
             Label(menuLabel, systemImage: "calendar")
         }

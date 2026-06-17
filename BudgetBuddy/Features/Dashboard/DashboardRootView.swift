@@ -23,34 +23,66 @@ struct DashboardRootView: View {
         )
     }
 
+    /// Horizontal swipe over the content to step months — a shortcut alongside the
+    /// strip. Only commits on a clearly horizontal drag so the list's vertical
+    /// scrolling is left untouched (`simultaneousGesture`).
+    private var monthSwipeGesture: some Gesture {
+        DragGesture(minimumDistance: 24)
+            .onEnded { value in
+                let dx = value.translation.width
+                let dy = value.translation.height
+                guard abs(dx) > abs(dy) * 1.5, abs(dx) > 60 else { return }
+                stepMonth(forward: dx < 0) // swipe left → next month
+            }
+    }
+
+    /// Steps one month in the given direction. The change is intentionally *not*
+    /// wrapped in `withAnimation`: animating the model mutation would also animate
+    /// the whole List rebuild. Instead each moving part animates itself — the strip
+    /// re-centres, the totals roll (`numericText`), the pill fades — which keeps the
+    /// expensive content swap off the animation transaction. A haptic fires from
+    /// `sensoryFeedback`.
+    private func stepMonth(forward: Bool) {
+        guard model.isMonthSelection,
+              forward ? model.canGoToNextMonth : model.canGoToPreviousMonth
+        else { return }
+        if forward { model.goToNextMonth() } else { model.goToPreviousMonth() }
+    }
+
     var body: some View {
         @Bindable var model = model
         dashboardContent
+            .simultaneousGesture(monthSwipeGesture)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                MonthNavigatorHeader(
+                    months: model.navigatorMonths,
+                    selectedMonthID: model.displayedMonth,
+                    isMonthSelection: model.isMonthSelection,
+                    isViewingCurrentMonth: model.isViewingCurrentMonth,
+                    rangeTitle: model.selectedRange.title,
+                    selection: $model.selectedRange,
+                    customMonth: $model.selectedMonth,
+                    isPickingMonth: $showMonthPicker,
+                    menuAccessibilityIdentifier: AID.Dashboard.monthPickerButton,
+                    chipAccessibilityIdentifier: AID.Dashboard.monthChip,
+                    thisMonthAccessibilityIdentifier: AID.Dashboard.thisMonthButton,
+                    onSelectMonth: { model.selectMonth($0) },
+                    onThisMonth: { model.goToThisMonth() }
+                )
+            }
+            .sensoryFeedback(.selection, trigger: model.periodKey)
             .navigationTitle("Dashboard")
             .toolbar {
 #if os(iOS)
-                // On iPhone, Charts is reached from here rather than as a tab.
-                // On iPad/macOS the sidebar already lists it.
+                // Compact only: on iPhone, Charts is reached from here rather than as
+                // a tab, and the profile button lives here instead of the sidebar. On
+                // iPad/macOS the sidebar already provides both.
                 if horizontalSizeClass == .compact {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Charts", systemImage: "chart.bar.xaxis") {
                             showCharts = true
                         }
                     }
-                }
-#endif
-                ToolbarItem(placement: .primaryAction) {
-                    TimeRangeMenu(
-                        selection: $model.selectedRange,
-                        customMonth: $model.selectedMonth,
-                        isPickingMonth: $showMonthPicker
-                    )
-                    .accessibilityIdentifier(AID.Dashboard.monthPickerButton)
-                }
-#if os(iOS)
-                // Compact only: the split-view layout hosts the profile button in
-                // the sidebar instead, so it isn't duplicated on the Dashboard.
-                if horizontalSizeClass == .compact {
                     profileToolbarItems { coordinator.isPresentingSettings = true }
                 }
 #endif
@@ -264,6 +296,8 @@ private struct SummaryTotalsRow: View {
                     .font(.largeTitle.weight(.bold))
                     .monospacedDigit()
                     .foregroundStyle(AmountStyle.netColor(net))
+                    .contentTransition(.numericText())
+                    .animation(.snappy, value: net)
             }
 
             HStack(alignment: .top, spacing: 12) {
@@ -293,6 +327,8 @@ private struct SummaryTotalsRow: View {
                 .font(.headline)
                 .monospacedDigit()
                 .foregroundStyle(AmountStyle.summaryColor(for: type))
+                .contentTransition(.numericText())
+                .animation(.snappy, value: value)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
