@@ -43,6 +43,10 @@ final class DashboardFeatureModel {
         return "month_\(comps.year ?? 0)_\(comps.month ?? 0)"
     }
 
+    /// Stable identity for the active period. A change here drives the on-page
+    /// navigator's slide transition between months.
+    var periodKey: String { cacheKey }
+
     /// Effective date interval used for all fetches.
     private var effectiveInterval: DateInterval? {
         if let month = selectedMonth {
@@ -59,6 +63,7 @@ final class DashboardFeatureModel {
     var selectedRange: TimeRange = .thisMonth {
         didSet {
             guard oldValue != selectedRange else { return }
+            applyCurrentSelectionState()
             Task { await loadForCurrentRange() }
         }
     }
@@ -67,6 +72,7 @@ final class DashboardFeatureModel {
     var selectedMonth: Date? {
         didSet {
             guard oldValue != selectedMonth else { return }
+            applyCurrentSelectionState()
             Task { await loadForCurrentRange() }
         }
     }
@@ -146,5 +152,85 @@ final class DashboardFeatureModel {
         isRefreshing = true
         defer { isRefreshing = false }
         await reload(silent: true)
+    }
+
+    /// Synchronously reflects the cached state for the current selection. Called
+    /// from the selection setters before the async load task so an animated period
+    /// change (chevron tap or swipe) shows the correct data the instant the slide
+    /// begins, rather than a frame later when the load task first runs — a cache
+    /// hit paints the stored summary, a miss drops straight to the skeleton.
+    private func applyCurrentSelectionState() {
+        if let cached = cache[cacheKey] {
+            summary = cached
+            viewState = cached.breakdowns.isEmpty ? .empty : .loaded
+        } else {
+            summary = nil
+            viewState = .loading
+        }
+    }
+
+    // MARK: - Month navigation
+
+    /// The single calendar month currently displayed, or `nil` when a multi-month
+    /// preset range (3M/6M/Year/All) is active. The presets that resolve to exactly
+    /// one month — This Month / Last Month — report that month so the navigator can
+    /// step away from them.
+    var displayedMonth: Date? {
+        let calendar = Calendar.current
+        if let selectedMonth {
+            return calendar.dateInterval(of: .month, for: selectedMonth)?.start
+        }
+        switch selectedRange {
+        case .thisMonth:
+            return calendar.dateInterval(of: .month, for: .now)?.start
+        case .lastMonth:
+            guard let lastMonth = calendar.date(byAdding: .month, value: -1, to: .now) else { return nil }
+            return calendar.dateInterval(of: .month, for: lastMonth)?.start
+        default:
+            return nil
+        }
+    }
+
+    /// Whether the current selection is a single month (so it can be stepped or swiped).
+    var isMonthSelection: Bool { displayedMonth != nil }
+
+    /// Title for the on-page navigator: the wide month and year in month mode,
+    /// otherwise the preset range's title.
+    var periodTitle: String {
+        if let month = displayedMonth {
+            return month.formatted(.dateTime.month(.wide).year())
+        }
+        return selectedRange.title
+    }
+
+    /// Whether stepping back a month is available (always true in month mode).
+    var canGoToPreviousMonth: Bool { isMonthSelection }
+
+    /// Whether stepping forward a month is available. Forward stepping is capped at
+    /// the current month — future months (which only ever hold scheduled
+    /// transactions) are reachable through the "Specific Month…" picker instead.
+    var canGoToNextMonth: Bool {
+        let calendar = Calendar.current
+        guard let month = displayedMonth,
+              let currentMonthStart = calendar.dateInterval(of: .month, for: .now)?.start
+        else { return false }
+        return month < currentMonthStart
+    }
+
+    /// Moves the selection to the previous calendar month.
+    func goToPreviousMonth() { stepMonth(by: -1) }
+
+    /// Moves the selection to the next calendar month, clamped to the current month.
+    func goToNextMonth() {
+        guard canGoToNextMonth else { return }
+        stepMonth(by: 1)
+    }
+
+    private func stepMonth(by delta: Int) {
+        let calendar = Calendar.current
+        let base = displayedMonth ?? calendar.dateInterval(of: .month, for: .now)?.start ?? .now
+        guard let stepped = calendar.date(byAdding: .month, value: delta, to: base) else { return }
+        // Normalise to the first day of the month so the cache key stays stable.
+        selectedMonth = calendar.dateInterval(of: .month, for: stepped)?.start ?? stepped
     }
 }

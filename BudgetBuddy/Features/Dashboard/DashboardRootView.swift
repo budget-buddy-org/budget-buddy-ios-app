@@ -13,8 +13,12 @@ struct DashboardRootView: View {
 #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 #endif
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showCharts = false
     @State private var showMonthPicker = false
+    /// Direction the content slides when stepping months; set before each change so
+    /// the push transition matches the swipe/chevron direction.
+    @State private var monthPushEdge: Edge = .trailing
 
     private var monthPickerBinding: Binding<Date> {
         Binding(
@@ -23,34 +27,70 @@ struct DashboardRootView: View {
         )
     }
 
+    /// Directional slide for month changes; a plain cross-fade when Reduce Motion is on.
+    private var monthContentTransition: AnyTransition {
+        reduceMotion ? .opacity : .push(from: monthPushEdge)
+    }
+
+    /// Horizontal swipe to step months. Only commits on a clearly horizontal drag so
+    /// the list's vertical scrolling is left untouched (`simultaneousGesture`).
+    private var monthSwipeGesture: some Gesture {
+        DragGesture(minimumDistance: 24)
+            .onEnded { value in
+                let dx = value.translation.width
+                let dy = value.translation.height
+                guard abs(dx) > abs(dy) * 1.5, abs(dx) > 60 else { return }
+                stepMonth(forward: dx < 0) // swipe left → next month
+            }
+    }
+
+    /// Steps one month in the given direction, setting the slide direction first and
+    /// animating the change (with a haptic driven by `sensoryFeedback`).
+    private func stepMonth(forward: Bool) {
+        guard model.isMonthSelection,
+              forward ? model.canGoToNextMonth : model.canGoToPreviousMonth
+        else { return }
+        monthPushEdge = forward ? .trailing : .leading
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth) {
+            if forward { model.goToNextMonth() } else { model.goToPreviousMonth() }
+        }
+    }
+
     var body: some View {
         @Bindable var model = model
         dashboardContent
+            .transition(monthContentTransition)
+            .id(model.periodKey)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                MonthNavigatorHeader(
+                    title: model.periodTitle,
+                    isMonthSelection: model.isMonthSelection,
+                    canGoToPrevious: model.canGoToPreviousMonth,
+                    canGoToNext: model.canGoToNextMonth,
+                    selection: $model.selectedRange,
+                    customMonth: $model.selectedMonth,
+                    isPickingMonth: $showMonthPicker,
+                    menuAccessibilityIdentifier: AID.Dashboard.monthPickerButton,
+                    previousAccessibilityIdentifier: AID.Dashboard.previousMonthButton,
+                    nextAccessibilityIdentifier: AID.Dashboard.nextMonthButton,
+                    onPrevious: { stepMonth(forward: false) },
+                    onNext: { stepMonth(forward: true) }
+                )
+            }
+            .simultaneousGesture(monthSwipeGesture)
+            .sensoryFeedback(.selection, trigger: model.periodKey)
             .navigationTitle("Dashboard")
             .toolbar {
 #if os(iOS)
-                // On iPhone, Charts is reached from here rather than as a tab.
-                // On iPad/macOS the sidebar already lists it.
+                // Compact only: on iPhone, Charts is reached from here rather than as
+                // a tab, and the profile button lives here instead of the sidebar. On
+                // iPad/macOS the sidebar already provides both.
                 if horizontalSizeClass == .compact {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Charts", systemImage: "chart.bar.xaxis") {
                             showCharts = true
                         }
                     }
-                }
-#endif
-                ToolbarItem(placement: .primaryAction) {
-                    TimeRangeMenu(
-                        selection: $model.selectedRange,
-                        customMonth: $model.selectedMonth,
-                        isPickingMonth: $showMonthPicker
-                    )
-                    .accessibilityIdentifier(AID.Dashboard.monthPickerButton)
-                }
-#if os(iOS)
-                // Compact only: the split-view layout hosts the profile button in
-                // the sidebar instead, so it isn't duplicated on the Dashboard.
-                if horizontalSizeClass == .compact {
                     profileToolbarItems { coordinator.isPresentingSettings = true }
                 }
 #endif
