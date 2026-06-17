@@ -38,12 +38,9 @@ final class DashboardFeatureModel {
     /// Cache key for the current selection: a stable string that uniquely
     /// identifies the active period (preset rawValue or a month/year pair).
     private var cacheKey: String {
-        if let month = selectedMonth {
-            let comps = Calendar.current.dateComponents([.year, .month], from: month)
-            "month_\(comps.year ?? 0)_\(comps.month ?? 0)"
-        } else {
-            selectedRange.rawValue
-        }
+        guard let month = selectedMonth else { return selectedRange.rawValue }
+        let comps = Calendar.current.dateComponents([.year, .month], from: month)
+        return "month_\(comps.year ?? 0)_\(comps.month ?? 0)"
     }
 
     /// Effective date interval used for all fetches.
