@@ -16,9 +16,6 @@ struct DashboardRootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showCharts = false
     @State private var showMonthPicker = false
-    /// Direction the content slides when stepping months; set before each change so
-    /// the push transition matches the swipe/chevron direction.
-    @State private var monthPushEdge: Edge = .trailing
 
     private var monthPickerBinding: Binding<Date> {
         Binding(
@@ -27,13 +24,9 @@ struct DashboardRootView: View {
         )
     }
 
-    /// Directional slide for month changes; a plain cross-fade when Reduce Motion is on.
-    private var monthContentTransition: AnyTransition {
-        reduceMotion ? .opacity : .push(from: monthPushEdge)
-    }
-
-    /// Horizontal swipe to step months. Only commits on a clearly horizontal drag so
-    /// the list's vertical scrolling is left untouched (`simultaneousGesture`).
+    /// Horizontal swipe over the content to step months — a shortcut alongside the
+    /// strip. Only commits on a clearly horizontal drag so the list's vertical
+    /// scrolling is left untouched (`simultaneousGesture`).
     private var monthSwipeGesture: some Gesture {
         DragGesture(minimumDistance: 24)
             .onEnded { value in
@@ -44,14 +37,13 @@ struct DashboardRootView: View {
             }
     }
 
-    /// Steps one month in the given direction, setting the slide direction first and
-    /// animating the change (with a haptic driven by `sensoryFeedback`).
+    /// Steps one month in the given direction. The strip re-centres and the totals
+    /// roll via their own animations; a haptic fires from `sensoryFeedback`.
     private func stepMonth(forward: Bool) {
         guard model.isMonthSelection,
               forward ? model.canGoToNextMonth : model.canGoToPreviousMonth
         else { return }
-        monthPushEdge = forward ? .trailing : .leading
-        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth) {
+        withAnimation(reduceMotion ? nil : .snappy) {
             if forward { model.goToNextMonth() } else { model.goToPreviousMonth() }
         }
     }
@@ -59,25 +51,25 @@ struct DashboardRootView: View {
     var body: some View {
         @Bindable var model = model
         dashboardContent
-            .transition(monthContentTransition)
-            .id(model.periodKey)
+            .simultaneousGesture(monthSwipeGesture)
             .safeAreaInset(edge: .top, spacing: 0) {
                 MonthNavigatorHeader(
-                    title: model.periodTitle,
+                    months: model.navigatorMonths,
+                    selectedMonth: model.displayedMonth,
+                    currentMonth: model.currentMonthStart,
                     isMonthSelection: model.isMonthSelection,
-                    canGoToPrevious: model.canGoToPreviousMonth,
-                    canGoToNext: model.canGoToNextMonth,
+                    isViewingCurrentMonth: model.isViewingCurrentMonth,
+                    rangeTitle: model.selectedRange.title,
                     selection: $model.selectedRange,
                     customMonth: $model.selectedMonth,
                     isPickingMonth: $showMonthPicker,
                     menuAccessibilityIdentifier: AID.Dashboard.monthPickerButton,
-                    previousAccessibilityIdentifier: AID.Dashboard.previousMonthButton,
-                    nextAccessibilityIdentifier: AID.Dashboard.nextMonthButton,
-                    onPrevious: { stepMonth(forward: false) },
-                    onNext: { stepMonth(forward: true) }
+                    chipAccessibilityIdentifier: AID.Dashboard.monthChip,
+                    thisMonthAccessibilityIdentifier: AID.Dashboard.thisMonthButton,
+                    onSelectMonth: { model.selectMonth($0) },
+                    onThisMonth: { withAnimation(reduceMotion ? nil : .snappy) { model.goToThisMonth() } }
                 )
             }
-            .simultaneousGesture(monthSwipeGesture)
             .sensoryFeedback(.selection, trigger: model.periodKey)
             .navigationTitle("Dashboard")
             .toolbar {
@@ -304,6 +296,8 @@ private struct SummaryTotalsRow: View {
                     .font(.largeTitle.weight(.bold))
                     .monospacedDigit()
                     .foregroundStyle(AmountStyle.netColor(net))
+                    .contentTransition(.numericText())
+                    .animation(.snappy, value: net)
             }
 
             HStack(alignment: .top, spacing: 12) {
@@ -333,6 +327,8 @@ private struct SummaryTotalsRow: View {
                 .font(.headline)
                 .monospacedDigit()
                 .foregroundStyle(AmountStyle.summaryColor(for: type))
+                .contentTransition(.numericText())
+                .animation(.snappy, value: value)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

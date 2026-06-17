@@ -194,13 +194,51 @@ final class DashboardFeatureModel {
     /// Whether the current selection is a single month (so it can be stepped or swiped).
     var isMonthSelection: Bool { displayedMonth != nil }
 
-    /// Title for the on-page navigator: the wide month and year in month mode,
-    /// otherwise the preset range's title.
-    var periodTitle: String {
-        if let month = displayedMonth {
-            return month.formatted(.dateTime.month(.wide).year())
+    /// Start of the current calendar month — the upper bound for month navigation.
+    var currentMonthStart: Date {
+        let calendar = Calendar.current
+        return calendar.dateInterval(of: .month, for: .now)?.start ?? calendar.startOfDay(for: .now)
+    }
+
+    /// Whether the navigator is showing the current month (hides the "This Month" pill).
+    var isViewingCurrentMonth: Bool {
+        isMonthSelection && displayedMonth == currentMonthStart
+    }
+
+    /// Month-start dates for the navigator strip: a fixed window of recent months up
+    /// to (and including) the current month, extended to cover the selected month if
+    /// it falls outside — e.g. a far-past or future month chosen via the picker. No
+    /// future months appear unless one is explicitly selected.
+    var navigatorMonths: [Date] {
+        let calendar = Calendar.current
+        let current = currentMonthStart
+        var lower = calendar.date(byAdding: .month, value: -35, to: current) ?? current
+        var upper = current
+        if let selected = displayedMonth {
+            if selected < lower { lower = selected }
+            if selected > upper { upper = selected }
         }
-        return selectedRange.title
+
+        var months: [Date] = []
+        var cursor = lower
+        while cursor <= upper {
+            months.append(cursor)
+            guard let next = calendar.date(byAdding: .month, value: 1, to: cursor) else { break }
+            cursor = next
+        }
+        return months
+    }
+
+    /// Selects a specific calendar month (normalised to the first of the month).
+    func selectMonth(_ month: Date) {
+        let calendar = Calendar.current
+        selectedMonth = calendar.dateInterval(of: .month, for: month)?.start ?? month
+    }
+
+    /// Returns to the current month, clearing any specific-month or preset selection.
+    func goToThisMonth() {
+        if selectedRange != .thisMonth { selectedRange = .thisMonth }
+        selectedMonth = nil
     }
 
     /// Whether stepping back a month is available (always true in month mode).

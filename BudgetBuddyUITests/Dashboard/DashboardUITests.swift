@@ -12,47 +12,62 @@ final class DashboardUITests: UITestCase {
         XCTAssertTrue(waitFor(picker), "Month picker button should be visible in the on-page navigator")
     }
 
-    func test_monthNavigation_chevronsAreVisible() {
-        let previous = app.buttons.matching(identifier: "dashboard.previousMonthButton").firstMatch
-        let next = app.buttons.matching(identifier: "dashboard.nextMonthButton").firstMatch
-        XCTAssertTrue(waitFor(previous), "Previous-month chevron should be visible on the Dashboard")
-        XCTAssertTrue(waitFor(next), "Next-month chevron should be visible on the Dashboard")
+    func test_monthStrip_isVisible() {
+        let chips = app.buttons.matching(identifier: "dashboard.monthChip")
+        XCTAssertTrue(waitFor(chips.firstMatch), "The month strip should show selectable month chips")
+        XCTAssertGreaterThan(chips.count, 1, "The strip should offer more than one month to scrub between")
     }
 
-    func test_monthNavigation_steppingBackChangesPeriodLabel() {
+    func test_monthStrip_selectingAnotherMonthUpdatesSelection() {
         let picker = app.buttons.matching(identifier: "dashboard.monthPickerButton").firstMatch
-        let previous = app.buttons.matching(identifier: "dashboard.previousMonthButton").firstMatch
-        guard waitFor(picker), waitFor(previous) else {
-            XCTFail("Navigator controls should be visible on the Dashboard")
+        let chips = app.buttons.matching(identifier: "dashboard.monthChip")
+        guard waitFor(picker), waitFor(chips.firstMatch) else {
+            XCTFail("Navigator strip should be visible on the Dashboard")
             return
         }
 
-        // Stepping to the previous month always changes the displayed period label.
+        // The chip just before the selected (current) month sits at the trailing end
+        // of the strip; tapping it selects a different month and updates the label.
         let before = picker.label
-        previous.tap()
+        chips.element(boundBy: chips.count - 1).tap()
 
         let changed = NSPredicate(format: "label != %@", before)
         let expectation = XCTNSPredicateExpectation(predicate: changed, object: picker)
         let result = XCTWaiter().wait(for: [expectation], timeout: 5)
-        XCTAssertEqual(result, .completed, "Tapping the previous-month chevron should change the period label")
+        XCTAssertEqual(result, .completed, "Tapping a month chip should change the selected period")
     }
 
-    func test_monthNavigation_steppingBackEnablesNextChevron() {
-        let previous = app.buttons.matching(identifier: "dashboard.previousMonthButton").firstMatch
-        let next = app.buttons.matching(identifier: "dashboard.nextMonthButton").firstMatch
-        guard waitFor(previous), waitFor(next) else {
-            XCTFail("Navigator chevrons should be visible on the Dashboard")
+    func test_thisMonthPill_appearsOffCurrentMonth_andReturns() {
+        let chips = app.buttons.matching(identifier: "dashboard.monthChip")
+        guard waitFor(chips.firstMatch) else {
+            XCTFail("Navigator strip should be visible on the Dashboard")
             return
         }
 
-        // Any month strictly before the current one allows forward navigation, so
-        // stepping back always leaves the next-month chevron enabled.
-        previous.tap()
+        // Select a visible month that isn't the current one, regardless of the
+        // (persisted) month the app happened to launch on.
+        let currentLabel = Date.now.formatted(.dateTime.month(.wide).year())
+        var selectedOther = false
+        for index in 0..<chips.count {
+            let chip = chips.element(boundBy: index)
+            if chip.isHittable && chip.label != currentLabel {
+                chip.tap()
+                selectedOther = true
+                break
+            }
+        }
+        XCTAssertTrue(selectedOther, "Expected a selectable month chip other than the current month")
 
-        let enabled = NSPredicate(format: "isEnabled == true")
-        let expectation = XCTNSPredicateExpectation(predicate: enabled, object: next)
+        // Off the current month, the "This Month" return pill should appear…
+        let pill = app.buttons.matching(identifier: "dashboard.thisMonthButton").firstMatch
+        XCTAssertTrue(waitFor(pill), "The 'This Month' pill should appear when off the current month")
+
+        // …and tapping it returns to the current month, hiding the pill.
+        pill.tap()
+        let gone = NSPredicate(format: "exists == false")
+        let expectation = XCTNSPredicateExpectation(predicate: gone, object: pill)
         let result = XCTWaiter().wait(for: [expectation], timeout: 5)
-        XCTAssertEqual(result, .completed, "Next-month chevron should be enabled after stepping back a month")
+        XCTAssertEqual(result, .completed, "Tapping 'This Month' should return to the current month and hide the pill")
     }
 
     func test_seeAllTransactions_navigatesToTransactionsTab() {

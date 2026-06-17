@@ -3,8 +3,8 @@ import Foundation
 enum AID {
     enum Dashboard {
         static let monthPickerButton = "dashboard.monthPickerButton"
-        static let previousMonthButton = "dashboard.previousMonthButton"
-        static let nextMonthButton = "dashboard.nextMonthButton"
+        static let monthChip = "dashboard.monthChip"
+        static let thisMonthButton = "dashboard.thisMonthButton"
         static let netTotalRow = "dashboard.netTotalRow"
         static let categoryBreakdownRow = "dashboard.categoryBreakdownRow"
         static let seeAllButton = "dashboard.seeAllButton"
