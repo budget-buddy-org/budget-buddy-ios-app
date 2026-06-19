@@ -55,20 +55,23 @@ struct DashboardRootView: View {
             .simultaneousGesture(monthSwipeGesture)
             .safeAreaInset(edge: .top, spacing: 0) {
                 MonthNavigatorHeader(
-                    months: model.navigatorMonths,
-                    selectedMonthID: model.displayedMonth,
-                    isMonthSelection: model.isMonthSelection,
-                    isViewingCurrentMonth: model.isViewingCurrentMonth,
-                    rangeTitle: model.selectedRange.title,
+                    config: MonthNavigatorConfig(
+                        months: model.navigatorMonths,
+                        selectedMonthID: model.displayedMonth,
+                        isMonthSelection: model.isMonthSelection,
+                        isViewingCurrentMonth: model.isViewingCurrentMonth,
+                        rangeTitle: model.selectedRange.title,
+                        menuAccessibilityIdentifier: AID.Dashboard.monthPickerButton,
+                        chipAccessibilityIdentifier: AID.Dashboard.monthChip,
+                        thisMonthAccessibilityIdentifier: AID.Dashboard.thisMonthButton,
+                        onSelectMonth: { model.selectMonth($0) },
+                        onThisMonth: { model.goToThisMonth() }
+                    ),
                     selection: $model.selectedRange,
                     customMonth: $model.selectedMonth,
-                    isPickingMonth: $showMonthPicker,
-                    menuAccessibilityIdentifier: AID.Dashboard.monthPickerButton,
-                    chipAccessibilityIdentifier: AID.Dashboard.monthChip,
-                    thisMonthAccessibilityIdentifier: AID.Dashboard.thisMonthButton,
-                    onSelectMonth: { model.selectMonth($0) },
-                    onThisMonth: { model.goToThisMonth() }
+                    isPickingMonth: $showMonthPicker
                 )
+                .equatable()
             }
             .sensoryFeedback(.selection, trigger: model.periodKey)
             .navigationTitle("Dashboard")

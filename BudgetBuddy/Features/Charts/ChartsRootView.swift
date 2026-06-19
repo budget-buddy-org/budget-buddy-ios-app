@@ -25,19 +25,47 @@ struct ChartsRootView: View {
         )
     }
 
+    private var monthSwipeGesture: some Gesture {
+        DragGesture(minimumDistance: 24)
+            .onEnded { value in
+                let dx = value.translation.width
+                let dy = value.translation.height
+                guard abs(dx) > abs(dy) * 1.5, abs(dx) > 60 else { return }
+                if dx < 0 {
+                    model.goToNextMonth()
+                } else {
+                    model.goToPreviousMonth()
+                }
+            }
+    }
+
     var body: some View {
         @Bindable var model = model
         content
+            .simultaneousGesture(monthSwipeGesture)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                MonthNavigatorHeader(
+                    config: MonthNavigatorConfig(
+                        months: model.navigatorMonths,
+                        selectedMonthID: model.displayedMonth,
+                        isMonthSelection: model.isMonthSelection,
+                        isViewingCurrentMonth: model.isViewingCurrentMonth,
+                        rangeTitle: model.selectedRange.title,
+                        menuAccessibilityIdentifier: AID.Charts.rangeMenuButton,
+                        chipAccessibilityIdentifier: AID.Charts.monthChip,
+                        thisMonthAccessibilityIdentifier: AID.Charts.thisMonthButton,
+                        onSelectMonth: { model.selectMonth($0) },
+                        onThisMonth: { model.goToThisMonth() }
+                    ),
+                    selection: $model.selectedRange,
+                    customMonth: $model.selectedMonth,
+                    isPickingMonth: $showMonthPicker
+                )
+                .equatable()
+            }
+            .sensoryFeedback(.selection, trigger: model.periodKey)
             .navigationTitle("Charts")
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    TimeRangeMenu(
-                        selection: $model.selectedRange,
-                        customMonth: $model.selectedMonth,
-                        isPickingMonth: $showMonthPicker
-                    )
-                    .accessibilityIdentifier(AID.Charts.rangeMenuButton)
-                }
                 ToolbarItem(placement: .primaryAction) {
                     Button { showEditDashboard = true } label: {
                         Image(systemName: "gearshape")

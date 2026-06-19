@@ -49,16 +49,21 @@ private struct ShimmerModifier: ViewModifier {
                         startPoint: UnitPoint(x: phase, y: 0.5),
                         endPoint: UnitPoint(x: phase + Self.bandWidth, y: 0.5)
                     )
+                    // Use value-based animation rather than withAnimation so the
+                    // repeatForever transaction stays scoped to this gradient and
+                    // cannot leak into sibling view insertions (which would cause
+                    // newly-shown content to blink indefinitely).
+                    .animation(.linear(duration: 1.25).repeatForever(autoreverses: false), value: phase)
                 )
-                .onAppear {
-                    withAnimation(.linear(duration: 1.25).repeatForever(autoreverses: false)) {
-                        phase = 1
-                    }
-                }
+                .onAppear { phase = 1 }
                 .onDisappear {
                     // Reset so a re-appearance (scene return, navigation back)
                     // restarts the sweep cleanly instead of resuming mid-band.
-                    phase = -Self.bandWidth
+                    // Disable animations so .animation(_:value:) on the gradient
+                    // does not fire a pointless repeatForever cycle on teardown.
+                    var t = Transaction()
+                    t.disablesAnimations = true
+                    withTransaction(t) { phase = -Self.bandWidth }
                 }
         } else {
             content

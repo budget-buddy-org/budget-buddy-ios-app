@@ -47,6 +47,8 @@ enum AID {
 
     enum Charts {
         static let rangeMenuButton = "charts.rangeMenuButton"
+        static let monthChip = "charts.monthChip"
+        static let thisMonthButton = "charts.thisMonthButton"
     }
 
     enum Settings {

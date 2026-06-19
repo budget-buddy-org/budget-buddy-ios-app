@@ -136,6 +136,106 @@ final class ChartsFeatureModel {
         if case .idle = state { await load() }
     }
 
+    // MARK: - Month navigation
+
+    /// The single calendar month currently displayed, or `nil` when a multi-month
+    /// preset range (3M/6M/Year/All) is active.
+    var displayedMonth: Date? {
+        if let selectedMonth {
+            return calendar.dateInterval(of: .month, for: selectedMonth)?.start
+        }
+        switch selectedRange {
+        case .thisMonth:
+            return calendar.dateInterval(of: .month, for: .now)?.start
+        case .lastMonth:
+            guard let lastMonth = calendar.date(byAdding: .month, value: -1, to: .now) else { return nil }
+            return calendar.dateInterval(of: .month, for: lastMonth)?.start
+        default:
+            return nil
+        }
+    }
+
+    var isMonthSelection: Bool { displayedMonth != nil }
+
+    var currentMonthStart: Date {
+        calendar.dateInterval(of: .month, for: .now)?.start ?? calendar.startOfDay(for: .now)
+    }
+
+    var isViewingCurrentMonth: Bool {
+        isMonthSelection && displayedMonth == currentMonthStart
+    }
+
+    /// Stable period key used to trigger haptic feedback on month change.
+    var periodKey: String {
+        if let month = selectedMonth {
+            let comps = calendar.dateComponents([.year, .month], from: month)
+            return "month_\(comps.year ?? 0)_\(comps.month ?? 0)"
+        }
+        return selectedRange.rawValue
+    }
+
+    var canGoToPreviousMonth: Bool { isMonthSelection }
+
+    var canGoToNextMonth: Bool {
+        guard let month = displayedMonth else { return false }
+        return month < currentMonthStart
+    }
+
+    @ObservationIgnored private var navigatorMonthsCache: [NavigatorMonth] = []
+    @ObservationIgnored private var navigatorMonthsCacheKey = ""
+
+    var navigatorMonths: [NavigatorMonth] {
+        let current = currentMonthStart
+        var lower = calendar.date(byAdding: .month, value: -35, to: current) ?? current
+        var upper = current
+        if let selected = displayedMonth {
+            if selected < lower { lower = selected }
+            if selected > upper { upper = selected }
+        }
+
+        let key = "\(Int(lower.timeIntervalSinceReferenceDate))-\(Int(upper.timeIntervalSinceReferenceDate))"
+        if key == navigatorMonthsCacheKey { return navigatorMonthsCache }
+
+        var months: [NavigatorMonth] = []
+        var cursor = lower
+        while cursor <= upper {
+            months.append(NavigatorMonth(
+                id: cursor,
+                shortLabel: cursor.formatted(.dateTime.month(.abbreviated)),
+                fullLabel: cursor.formatted(.dateTime.month(.wide).year()),
+                isFuture: cursor > current
+            ))
+            guard let next = calendar.date(byAdding: .month, value: 1, to: cursor) else { break }
+            cursor = next
+        }
+
+        navigatorMonthsCache = months
+        navigatorMonthsCacheKey = key
+        return months
+    }
+
+    func selectMonth(_ month: Date) {
+        selectedMonth = calendar.dateInterval(of: .month, for: month)?.start ?? month
+    }
+
+    func goToThisMonth() {
+        if selectedRange != .thisMonth { selectedRange = .thisMonth }
+        selectedMonth = nil
+    }
+
+    func goToPreviousMonth() { stepMonth(by: -1) }
+
+    func goToNextMonth() {
+        guard canGoToNextMonth else { return }
+        stepMonth(by: 1)
+    }
+
+    private func stepMonth(by delta: Int) {
+        let base = displayedMonth ?? calendar.dateInterval(of: .month, for: .now)?.start ?? .now
+        guard let stepped = calendar.date(byAdding: .month, value: delta, to: base) else { return }
+        selectedMonth = calendar.dateInterval(of: .month, for: stepped)?.start ?? stepped
+    }
+
     func load() async {
         // Pin the selection before any suspension so results from a superseded
         // load are discarded rather than overwriting the current period's data.
