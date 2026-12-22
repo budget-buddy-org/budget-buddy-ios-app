@@ -937,7 +937,7 @@
 			repositoryURL = "https://github.com/hmlongco/Factory";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 3.0.1;
+				minimumVersion = 3.7.1;
 			};
 		};
 		651A16192FA67DCC00073BC5 /* XCRemoteSwiftPackageReference "budget-buddy-contracts" */ = {
