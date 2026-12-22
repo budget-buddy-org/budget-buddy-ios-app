@@ -50,10 +50,10 @@ flowchart LR
 
 ## Follow-up work
 
-- [Finish cold-start account isolation and credential recovery](https://github.com/budget-buddy-org/budget-buddy-ios-app/issues/120).
-- [Verify Shortcuts, Keychain, and widget behavior on a signed device](https://github.com/budget-buddy-org/budget-buddy-ios-app/issues/118).
-- [Complete privacy and App Store release checklist](https://github.com/budget-buddy-org/budget-buddy-ios-app/issues/117).
-- [Confirm source and preview asset license](https://github.com/budget-buddy-org/budget-buddy-ios-app/issues/119).
+- Finish cold-start account isolation and credential recovery.
+- Verify Shortcuts, Keychain, and widget behavior on a signed device.
+- Complete privacy and App Store release checklist.
+- Confirm source and preview asset license.
 
 ## Scope
 
